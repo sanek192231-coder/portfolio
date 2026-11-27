@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>YASHA — сайти і Telegram-боти для бізнесу</title>
+<meta name="description" content="Олександр Ященко. Роблю сайти й Telegram-ботів для малого бізнесу з допомогою ШІ, а також AI-відео і рекламні креативи. Київ, віддалено.">
+<meta name="theme-color" content="#0d0d0e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Neucha&family=Manrope:wght@400;600;800&family=IBM+Plex+Mono:wght@500&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Headline font: Tkachenko Sketch 4F (drop the file into fonts/ to enable). Fallback is roughened condensed sans. */
+@font-face{font-family:"Sketch";src:url(fonts/TkachenkoSketch4F.woff2) format("woff2"),url(fonts/TkachenkoSketch4F.ttf) format("truetype");font-display:swap}
+:root{--bg:#0d0d0e;--wall:#151517;--ink:#f1efea;--mut:#a9a6a0;--grey:#2a2a2d;--pink:#f0915a;--acid:#efdcb4;--pink2:#ff6aa2;--paper:#ecebe6;--paperInk:#151515;--pen:#2a3aa8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:74px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 Manrope,Inter,system-ui,sans-serif;overflow-x:clip}
+img,video{display:block;max-width:100%;height:auto}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.wrap{width:min(1200px,100% - 40px);margin-inline:auto;position:relative}
+.band{position:relative;padding-block:clamp(72px,9vw,130px)}
+.mono{font:500 12.5px "IBM Plex Mono","Liberation Mono",monospace;letter-spacing:.12em;text-transform:uppercase}
+.pen{font-family:Caveat,"Comic Relief",cursive;font-weight:700}
+
+/* concrete wall texture everywhere */
+.wall{background:var(--wall)}
+.wall::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.6;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.018 .03' numOctaves='4' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E")}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:90;opacity:.09;mix-blend-mode:overlay;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wall>*{position:relative}
+
+/* sketch headings */
+.sk{font-family:Neucha,"Comic Relief",cursive;font-weight:400;text-transform:uppercase;letter-spacing:0;line-height:1.18;margin:0}
+.sk .w{display:inline-block;white-space:nowrap}
+.sk .lt{display:inline-block;background:#e8e3d7;color:#141414;padding:.02em .1em .04em;margin:0 .03em .06em;transform:rotate(var(--rt,0deg)) translateY(var(--ty,0));
+ box-shadow:0 2px 4px rgba(0,0,0,.35);clip-path:polygon(var(--c1,0) 0,100% var(--c2,0),calc(100% - var(--c3,0px)) 100%,0 calc(100% - var(--c4,0px)))}
+.sk .pinkt .lt,.sk.pinkt .lt{background:var(--pink);color:#1b120b}
+.poster .sk .lt{background:#151515;color:#efece4}
+.no-sketch .sk{filter:url(#rough)}
+.pinkt{color:var(--pink)}
+
+/* buttons: stickers */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border:0;cursor:pointer;
+ font:800 17px Manrope,Inter,sans-serif;text-decoration:none;color:#1b120b;background:var(--pink);border-radius:3px;
+ box-shadow:0 6px 0 #a4552a,0 14px 30px rgba(240,145,90,.25);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px) rotate(-1deg);box-shadow:0 8px 0 #a4552a,0 18px 34px rgba(240,145,90,.35)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a4552a}
+.btn .arr{display:inline-block;transition:transform .2s}
+.btn:hover .arr{transform:translateX(4px)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.btn.ghost:hover{box-shadow:inset 0 0 0 2px var(--pink);color:var(--pink)}
+.btn.paper{background:var(--paper);color:var(--paperInk);box-shadow:0 6px 0 #8f8c84}
+/* spray puff on main buttons */
+.btn.spray::after{content:"";position:absolute;inset:-14px;border-radius:50%;pointer-events:none;opacity:0;
+ background:radial-gradient(circle,rgba(240,145,90,.45) 0 1.5px,transparent 2px) 0 0/9px 9px,radial-gradient(circle,rgba(240,145,90,.35) 0 1px,transparent 1.5px) 4px 5px/7px 7px;
+ -webkit-mask:radial-gradient(closest-side,#000 40%,transparent);mask:radial-gradient(closest-side,#000 40%,transparent);transition:opacity .25s,transform .4s;transform:scale(.7)}
+.btn.spray:hover::after{opacity:1;transform:scale(1.15)}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(13,13,14,.82);backdrop-filter:blur(10px);border-bottom:1px solid #26262a}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:66px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 18px Manrope,Inter,sans-serif;letter-spacing:.04em}
+.logo i{display:block;width:12px;height:12px;border-radius:50%;background:var(--pink);box-shadow:0 0 12px var(--pink);animation:blink 2.4s infinite}
+@keyframes blink{0%,70%,100%{opacity:1}75%{opacity:.2}80%{opacity:1}85%{opacity:.4}}
+.nav nav{display:flex;gap:28px}
+.nav nav a{text-decoration:none;font:600 15px Manrope,Inter,sans-serif;color:#d8d5cf;position:relative}
+.nav nav a::after{content:"";position:absolute;left:0;right:100%;bottom:-6px;height:3px;background:var(--pink);transition:right .25s;border-radius:2px}
+.nav nav a:hover::after{right:0}
+.nav .btn{color:#1b120b;min-height:44px;padding:0 18px;font-size:15px;box-shadow:0 4px 0 #a4552a}
+
+/* hero */
+.hero{padding:clamp(40px,6vw,80px) 0 0;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:clamp(20px,3vw,48px);align-items:center}
+.status{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border:1.5px solid #3a3a3f;border-radius:40px;background:rgba(255,255,255,.03);margin-bottom:24px}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--acid);box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:ping 1.8s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 10px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+.hero h1{font-size:clamp(40px,5.2vw,74px)}
+.hero h1 .ul{position:relative;white-space:nowrap}
+#rot{display:inline-block;transition:clip-path .45s cubic-bezier(.6,0,.3,1),opacity .3s}
+#rot.out{clip-path:inset(0 100% 0 0);opacity:.3}
+.hero h1 .ul svg path{stroke-dasharray:320;stroke-dashoffset:0;transition:stroke-dashoffset .6s ease}
+.hero h1 .ul svg.re path{stroke-dashoffset:320;transition:none}
+.hero h1 .ul svg{display:none;position:absolute;left:-2%;bottom:-.12em;width:104%;height:.28em;overflow:visible}
+.lead{font-size:clamp(17px,1.5vw,20px);color:#cfccc6;max-width:34em;margin:26px 0 30px}
+.lead b{color:#fff}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.note{white-space:nowrap;margin-top:22px;font-size:23px;color:#bdb9b2;transform:rotate(-2deg);display:inline-block}
+.note svg{vertical-align:middle;margin-left:4px}
+.visual{position:relative;aspect-ratio:1;max-width:620px;justify-self:end;width:100%}
+.visual .ph{position:absolute;inset:0;background:url(img/me-grey.png) center bottom/contain no-repeat;-webkit-mask:linear-gradient(#000 80%,transparent)!important;mask:linear-gradient(#000 80%,transparent)!important;transition:transform .2s ease-out;
+ -webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent)}
+.visual .print{position:absolute;display:block;width:44%;background:#f1efea;padding:8px;box-shadow:0 20px 40px rgba(0,0,0,.6);transition:transform .35s}
+.visual .print img{width:100%;aspect-ratio:4/5;object-fit:cover}
+.visual .print::before{content:"";position:absolute;top:-11px;left:50%;width:70px;height:22px;margin-left:-35px;background:rgba(230,226,214,.8)}
+.visual .p1{left:2%;top:14%;transform:rotate(-7deg)}
+.visual .p2{left:30%;top:2%;transform:rotate(3deg);z-index:2}
+.visual .p3{right:0;top:22%;transform:rotate(8deg)}
+.visual .print:hover{transform:rotate(0) translateY(-10px) scale(1.04);z-index:3}
+.why{position:relative;justify-self:end;width:min(500px,100%);padding-top:280px}
+.guy{position:absolute;left:6%;top:0;width:186px;z-index:2;animation:bob 3s ease-in-out infinite;transform-origin:50% 100%}
+.guy img{width:100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}
+.guy .pup{position:absolute;width:4.4%;aspect-ratio:1;margin:-2.2% 0 0 -2.2%;border-radius:50%;background:#111;transition:transform .07s linear}
+.guy .lid{position:absolute;width:12.5%;aspect-ratio:1;margin:-6.25% 0 0 -6.25%;border-radius:50%;background:#f3f1ee;border-top:3px solid #111;opacity:0}
+.guy.blink .lid{opacity:1}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-1.5deg)}}
+.cat{position:absolute;right:8%;top:192px;width:128px;z-index:2;transform-origin:50% 100%;animation:breathe 3.6s ease-in-out infinite;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+@keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.035)}}
+.why-card{position:relative;background:var(--acid);color:#111;z-index:1;padding:26px 26px 22px;transform:rotate(-1.2deg);box-shadow:10px 10px 0 #000}
+.why-card::before{content:"";position:absolute;top:-12px;left:22px;width:84px;height:24px;background:rgba(240,236,224,.8);transform:rotate(-6deg)}
+.why-card .mono{display:block;margin-bottom:12px;color:#111}
+.why-card ol{list-style:none;margin:0;padding:0;counter-reset:w}
+.why-card li{position:relative;padding:11px 0 11px 46px;border-top:2px solid #111}
+.why-card li::before{counter-increment:w;content:counter(w);position:absolute;left:0;top:9px;width:32px;height:32px;border-radius:50%;background:#111;color:var(--acid);display:grid;place-items:center;font:800 15px Manrope,sans-serif}
+.why-card b{display:block;font-size:18px;line-height:1.25}
+.why-card li span{display:block;font-size:14.5px;line-height:1.4;color:#2a2a2a}
+.sticker{position:absolute;z-index:3;background:var(--paper);color:var(--paperInk);padding:10px 14px;font:800 14px/1.2 Manrope,Inter,sans-serif;box-shadow:0 6px 14px rgba(0,0,0,.45);transition:transform .25s}
+.sticker:hover{transform:rotate(0) scale(1.06)!important}
+.sticker.s3{right:2%;top:auto;bottom:24%;transform:rotate(7deg);font:700 22px Caveat,cursive;padding:6px 14px}
+.sticker.s1{left:6%;top:auto;bottom:6%;z-index:4;transform:rotate(-8deg);text-transform:uppercase}
+.sticker.s1 b{display:block;font-size:22px;color:var(--pink)}
+.sticker.s2{right:2%;bottom:14%;transform:rotate(6deg);background:var(--pink);color:#fff;border-radius:50%;width:118px;height:118px;display:grid;place-items:center;text-align:center;font-size:14px;animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(366deg)}}
+.can{position:absolute;z-index:4;right:-10px;top:4%;width:74px;transform:rotate(18deg);transform-origin:50% 90%;animation:shake 4s ease-in-out infinite;filter:drop-shadow(0 10px 14px rgba(0,0,0,.6))}
+@keyframes shake{0%,80%,100%{transform:rotate(18deg)}84%{transform:rotate(8deg)}88%{transform:rotate(26deg)}92%{transform:rotate(10deg)}96%{transform:rotate(22deg)}}
+.can .mist{animation:mist 4s ease-out infinite;transform-origin:20px 6px}
+@keyframes mist{0%,90%{opacity:0;transform:scale(.4)}94%{opacity:.9}100%{opacity:0;transform:scale(1.6) translate(-8px,-6px)}}
+
+/* caution tape marquee */
+.tapes{position:relative;height:150px;margin-top:clamp(30px,4vw,60px)}
+.tape{position:absolute;left:-5%;right:-5%;overflow:hidden;white-space:nowrap;font:800 20px/1 Manrope,Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:14px 0}
+.tape span{display:inline-block;animation:run 26s linear infinite}
+.tape.t1{top:30px;background:var(--acid);color:#111;transform:rotate(-2.5deg);z-index:2;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.tape.t2{top:52px;background:#232327;color:#8d8a84;transform:rotate(2deg)}
+.tape.t2 span{animation-direction:reverse;animation-duration:32s}
+@keyframes run{to{transform:translateX(-50%)}}
+
+/* section heads */
+.sec-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px 40px;margin-bottom:clamp(34px,4vw,56px)}
+.sec-h h2{font-size:clamp(38px,5vw,70px)}
+.sec-h p{margin:0;max-width:30em;color:var(--mut)}
+.kick{display:block;color:var(--acid);margin-bottom:12px}
+
+/* services: posters glued to the wall */
+.posters{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(18px,2vw,30px);align-items:start}
+.poster{position:relative;background:var(--paper);color:var(--paperInk);padding:28px 26px 26px;box-shadow:0 18px 30px rgba(0,0,0,.5);transform:rotate(var(--r,0deg));transition:transform .3s}
+.poster:hover{transform:rotate(0) translateY(-6px)}
+.poster:nth-child(1){--r:-1.2deg}.poster:nth-child(2){--r:.8deg;margin-top:26px}.poster:nth-child(3){--r:-.5deg}
+.poster::before,.poster::after{content:"";position:absolute;top:-12px;width:76px;height:24px;background:rgba(230,226,214,.78);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.poster::before{left:14px;transform:rotate(-7deg)}.poster::after{right:14px;transform:rotate(6deg)}
+.poster .num{font:500 12px "IBM Plex Mono",monospace;letter-spacing:.12em;color:#6c6a64}
+.poster h3{font-size:clamp(28px,2.6vw,36px);margin:8px 0 10px;color:#111}
+.poster .pain{font-size:24px;line-height:1.15;color:var(--pen);margin:0 0 16px}
+.poster ul{list-style:none;margin:0 0 22px;padding:0}
+.poster li{padding:8px 0 8px 22px;border-top:1px dashed #b9b6ad;position:relative;font-size:16px}
+.poster li::before{content:"✕";position:absolute;left:0;top:8px;color:#111;font-weight:800;font-size:13px}
+.poster.hot{background:#1e1e21;color:var(--ink);box-shadow:inset 0 0 0 2px var(--pink),0 18px 30px rgba(0,0,0,.5)}
+.poster.hot h3{color:var(--pink)}.poster.hot .num{color:var(--mut)}
+.poster.hot .pen{color:#d8d5cf}
+.poster.hot p{margin:0 0 18px}
+.poster .btn{width:100%}
+.poster:not(.hot) .btn{background:#141414;box-shadow:0 5px 0 #000}
+.poster.hot .btn{background:var(--pink);color:#1b120b;box-shadow:0 5px 0 #a4552a}
+
+/* works */
+.works{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(22px,2.4vw,34px)}
+.work{display:block;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.work .cv{position:relative;display:block;aspect-ratio:4/5;overflow:hidden;border-radius:4px;background:#222}
+.work .cv img{width:100%;height:100%;object-fit:cover;transition:transform .6s,filter .4s;filter:grayscale(.35) brightness(.88)}
+.work:hover .cv img{transform:scale(1.05);filter:none}
+.work .cv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.7));pointer-events:none}
+.work .cnt{position:absolute;left:12px;bottom:12px;z-index:1;display:flex;gap:6px;align-items:center;font:800 13px Manrope,Inter,sans-serif;background:rgba(13,13,14,.8);padding:7px 11px;border-radius:30px;backdrop-filter:blur(4px)}
+.work .open{position:absolute;right:12px;bottom:12px;z-index:1;width:42px;height:42px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font:800 18px Manrope;transform:scale(.8) rotate(-45deg);opacity:.0;transition:.25s}
+.work:hover .open{opacity:1;transform:none}
+.work .vid{position:absolute;left:12px;top:12px;z-index:1;background:var(--pink);color:#fff;font:800 12px Manrope,Inter,sans-serif;padding:5px 9px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em}
+.work .tag{position:absolute;right:-6px;top:14px;z-index:1;background:var(--paper);color:#111;font:700 20px Caveat,cursive;padding:2px 10px;transform:rotate(5deg)}
+.work b{display:block;margin-top:14px;font-size:20px;font-weight:800}
+.work small{display:block;color:var(--mut);font-size:15px;margin-top:2px}
+@media(hover:none){.work .open{opacity:1;transform:none}}
+.yours{margin-top:40px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;padding:26px 28px;border:2px dashed #4a4a50;border-radius:6px}
+.yours p{margin:0;max-width:44em}
+.fine{margin:14px 0 0;font-size:13px;color:#7d7a74}
+
+/* viewer */
+#pv{width:min(1180px,100% - 24px);max-width:none;height:calc(100% - 24px);max-height:none;margin:12px auto;padding:0;border:0;border-radius:8px;background:#111113;color:var(--ink);overflow:hidden}
+#pv::backdrop{background:rgba(0,0,0,.8);backdrop-filter:blur(6px)}
+#pv[open]{display:flex;flex-direction:column;animation:pop .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes pop{from{opacity:0;transform:translateY(24px) scale(.98)}}
+.pv-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 14px 24px;border-bottom:1px solid #2a2a2e}
+.pv-h .mono{color:var(--pink)}
+.pv-x{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#262629;color:#fff;font:700 22px/1 Manrope;cursor:pointer;transition:background .2s,transform .2s}
+.pv-x:hover{background:var(--pink);transform:rotate(90deg)}
+.pv-body{flex:1;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:340px 1fr;gap:30px;padding:26px;outline:none}
+.pv-info h3{font-size:clamp(28px,3vw,40px);margin-bottom:14px}
+.pv-info .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.pv-info .tags span{background:#232327;padding:4px 10px;border-radius:30px;font-size:13px;font-weight:600}
+.pv-info h4{margin:20px 0 6px;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--pink)}
+.pv-info p{margin:0;color:#d6d3cd}
+.pv-info ul{margin:0;padding-left:18px;color:#d6d3cd;font-size:15.5px}
+.pv-info li{margin-bottom:8px}
+.pv-info .btn{margin-top:24px;width:100%}
+.pv-g{columns:2 260px;column-gap:14px}
+.pv-g figure{break-inside:avoid;margin:0 0 14px;border-radius:4px;overflow:hidden;background:#000}
+.pv-g figure img,.pv-g figure video{width:100%}
+.pv-g figcaption{padding:8px 12px;font-size:13px;color:#bdb9b2;background:#1a1a1d}
+
+/* process: chalk */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px;counter-reset:s}
+.steps li{position:relative;padding-top:78px}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;font:700 70px/1 Caveat,cursive;color:var(--acid)}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:58px;right:-14px;top:30px;height:18px;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 18' preserveAspectRatio='none'%3E%3Cpath d='M2 10 C50 4 120 16 186 8 M176 2 L190 8 L178 15' fill='none' stroke='%23f1efea' stroke-opacity='.55' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.steps b{display:block;font-size:19px;margin-bottom:4px}
+.steps span{color:var(--mut);font-size:15.5px}
+
+/* about */
+.about-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(28px,4vw,64px);align-items:center}
+.me{position:relative;max-width:440px}
+.me img{width:100%;background:#efece4;padding:10px;transform:rotate(-2deg);box-shadow:0 24px 44px rgba(0,0,0,.6)}
+.me::before{content:"";position:absolute;z-index:1;top:-12px;left:35%;width:90px;height:24px;background:rgba(230,226,214,.85);transform:rotate(-5deg)}
+.me .scr{position:absolute;left:20px;bottom:4px;font-size:28px;color:var(--pink);transform:rotate(-3deg)}
+.about h2{font-size:clamp(38px,4.6vw,64px);margin-bottom:18px}
+.about p{color:#cfccc6;max-width:38em;margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chips span{padding:7px 13px;border-radius:30px;border:1.5px solid #3a3a3f;font-size:14px;font-weight:600;transition:.2s}
+.chips span:hover{border-color:var(--pink);color:var(--pink);transform:translateY(-2px) rotate(-2deg)}
+.chips span.h{border-color:var(--pink);color:var(--pink)}
+
+/* contact */
+.contact{overflow:hidden}
+.contact h2{font-size:clamp(50px,9vw,130px)}
+.contact .lead{margin:20px 0 30px}
+.links{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:44px}
+.lk{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;padding:18px 20px;background:#222226;border:1px solid #303035;border-radius:6px;text-decoration:none;transition:background .2s,transform .2s}
+.lk:hover{background:#232327;transform:translateY(-3px)}
+.lk small{display:block;font:500 11.5px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.lk b{font-size:18px;overflow-wrap:anywhere}
+.cp{min-height:38px;padding:0 12px;border-radius:30px;border:1.5px solid #4a4a50;background:transparent;color:var(--ink);font:700 13px Manrope,Inter,sans-serif;cursor:pointer}
+.cp:hover{border-color:var(--pink);color:var(--pink)}
+footer{border-top:1px solid #222226;padding:22px 0;color:#7d7a74}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+section.wall{overflow:clip}
+.bgtag{position:absolute;z-index:0;pointer-events:none;opacity:.075;transform:rotate(var(--r));max-width:none}
+/* doomer marker writing on the walls */
+.scrawl{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.scrawl span{position:absolute;font-family:Caveat,"Comic Relief",cursive;font-weight:700;color:#f1efea;opacity:.13;transform:rotate(var(--r));white-space:nowrap;filter:url(#rough)}
+.scrawl span:nth-child(2n){color:var(--acid);opacity:.12}
+@media(max-width:560px){.scrawl span{font-size:24px!important}}
+/* graffiti tags in the background */
+.gt{position:absolute;pointer-events:none;z-index:0;color:#fff;opacity:.08}
+.gt svg{width:100%;height:auto;display:block;overflow:visible}
+.gt.p{color:var(--pink);opacity:.9}
+.anim .gt path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.8s ease-in-out}
+.anim .gt.in path{stroke-dashoffset:0}
+.over{position:relative;z-index:1}
+
+/* reveal */
+.anim .rv{opacity:0;translate:0 26px;transition:opacity .8s,translate .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0ms)}
+.anim .rv.in{opacity:1;translate:0 0}
+
+@media(max-width:980px){
+  .nav nav{display:none}
+  .hero-grid,.about-grid{grid-template-columns:1fr}
+  .why{justify-self:stretch;width:100%;margin-top:20px}
+  .why{padding-top:198px}
+  .guy{width:132px;left:6%}
+  .cat{width:104px;top:128px;right:6%}
+  .hero .scrawl span:nth-child(3){display:none}
+  .posters{grid-template-columns:1fr;max-width:520px}
+  .poster:nth-child(2){margin-top:0}
+  .works{grid-template-columns:repeat(2,1fr)}
+  .steps{grid-template-columns:1fr 1fr;row-gap:34px}
+  .steps li:nth-child(2)::after{display:none}
+  .pv-body{grid-template-columns:1fr}
+  .links{grid-template-columns:1fr}
+  .me{max-width:320px}
+}
+@media(max-width:560px){
+  body{font-size:16px}
+  .wrap{width:calc(100% - 32px)}
+  .nav .btn{padding:0 14px;font-size:14px}
+  .hero h1{font-size:clamp(28px,8.2vw,40px)}
+  .hero h1 .ul{white-space:normal}
+  .cta .btn{width:100%}
+  .sticker.s2{width:92px;height:92px;font-size:12px}
+  .can{width:56px;right:4px}
+  .works{gap:22px 14px}
+  .work b{font-size:16px}
+  .work small{font-size:13px}
+  .work .tag{display:none}
+  .steps{grid-template-columns:1fr}
+  .steps li::after{display:none}
+  #pv{width:100%;height:100%;margin:0;border-radius:0}
+  .pv-body{padding:18px 16px}
+  .pv-g{columns:1}
+  .tape{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .anim .rv{opacity:1;translate:none}
+  .anim .gt path{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter>
+ <filter id="spr" x="-15%" y="-15%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" result="d"/><feGaussianBlur in="d" stdDeviation="2" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope=".5"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="d"/></feMerge></filter>
+</defs></svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top"><i></i>YASHA</a>
+    <nav aria-label="Розділи"><a href="#services">Послуги</a><a href="#works">Роботи</a><a href="#how">Як працюю</a><a href="#about">Про мене</a><a href="#contact">Контакти</a></nav>
+    <a class="btn" href="https://t.me/yashhh_o">Консультація</a>
+  </div>
+</header>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero wall">
+  <img class="bgtag" src="img/tag1.png" alt="" style="left:-3%;top:4%;width:min(560px,60vw);--r:-6deg">
+    <div class="wrap over">
+    <div class="hero-grid">
+      <div>
+        <span class="status rv"><i></i>Беру нові проєкти</span>
+        <h1 class="sk rv">Сайти й боти, щоб клієнти <span class="ul pinkt"><span id="rot">писали самі</span><svg id="ulsvg" viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M4 18 C80 6 190 28 296 10" fill="none" stroke="#f0915a" stroke-width="7" stroke-linecap="round" filter="url(#spr)"/></svg></span></h1>
+        <p class="lead rv">Я Олександр, <b>вайбкодер</b> з Києва. Роблю сайти й Telegram-ботів для бізнесу: швидко, зрозуміло і по кишені. Ще рекламні відео та креативи.</p>
+        <div class="cta rv"><a class="btn spray" href="https://t.me/yashhh_o">Безкоштовна консультація <span class="arr">→</span></a><a class="btn ghost" href="#works">Мої роботи</a></div>
+        <span class="note pen rv">перший варіант за 1–3 дні <svg width="46" height="26" viewBox="0 0 46 26"><path d="M2 20 C14 4 30 4 42 14 M34 8 L43 14 L35 21" fill="none" stroke="#f0915a" stroke-width="2.5" stroke-linecap="round"/></svg></span>
+      </div>
+      <div class="why rv">
+        <div class="guy" id="guy" aria-hidden="true"><img src="img/guy.png" alt="" width="362" height="553"><i class="pup" style="left:36.7%;top:26.7%"></i><i class="pup" style="left:58.1%;top:26.4%"></i><i class="lid" style="left:36.7%;top:26.7%"></i><i class="lid" style="left:58.1%;top:26.4%"></i></div>
+        <img class="cat" src="img/cat.png" alt="" aria-hidden="true" width="244" height="180">
+        <div class="why-card">
+          <span class="mono">що ви отримаєте</span>
+          <ol>
+            <li><b>Перший варіант за 1–3 дні</b><span>Не тижні очікування. Бачите результат майже одразу.</span></li>
+            <li><b>Все в одних руках</b><span>Дизайн, код, тексти, відео й креативи. Не треба шукати ще когось.</span></li>
+            <li><b>Заявки одразу у ваш Telegram</b><span>Сайт або бот працює на продажі, а не просто «гарно».</span></li>
+            <li><b>Чесна ціна</b><span>Без переплат за студію: працюю напряму і викладаюсь на максимум.</span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="tapes" aria-hidden="true">
+    <div class="tape t2"><span>тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / тут був саня / не губіть заявки / сайт за 1–3 дні / пиши @yashhh_o / </span></div>
+    <div class="tape t1"><span>Сайти ✦ Telegram-боти ✦ Вайбкодинг ✦ AI-відео ✦ Безкоштовна консультація ✦ Сайти ✦ Telegram-боти ✦ Вайбкодинг ✦ AI-відео ✦ Безкоштовна консультація ✦ Сайти ✦ Telegram-боти ✦ Вайбкодинг ✦ AI-відео ✦ Безкоштовна консультація ✦ Сайти ✦ Telegram-боти ✦ Вайбкодинг ✦ AI-відео ✦ Безкоштовна консультація ✦ </span></div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section class="band wall" id="services">
+  <img class="bgtag" src="img/tag3.png" alt="" style="right:-4%;top:20px;width:min(620px,70vw);--r:4deg">
+    <div class="wrap over">
+    <div class="sec-h"><div><span class="kick mono">01 · Послуги</span><h2 class="sk rv">Чим допоможу</h2></div><p class="rv">Знайдіть свою ситуацію. Головний напрям — сайти і Telegram-боти.</p></div>
+    <div class="posters">
+      <article class="poster rv"><span class="num">оголошення №1</span><h3 class="sk">Сайт</h3><p class="pain pen">«нас важко знайти, клієнти йдуть до конкурентів»</p>
+        <ul><li>Лендинг для бізнесу або послуги</li><li>Сайт-візитка і портфоліо</li><li>Простий магазин з корзиною</li><li>Заявки з сайту одразу в Telegram</li></ul>
+        <a class="btn" href="https://t.me/yashhh_o">Хочу сайт <span class="arr">→</span></a></article>
+      <article class="poster rv"><span class="num">оголошення №2</span><h3 class="sk">Telegram-бот</h3><p class="pain pen">«пишуть у директ, а ми не встигаємо відповідати»</p>
+        <ul><li>Прийом замовлень: меню, корзина, адреса</li><li>Запис клієнтів 24/7</li><li>Розсилки, акції, промокоди</li><li>Відповіді клієнтам з ШІ</li></ul>
+        <a class="btn" href="https://t.me/yashhh_o">Хочу бота <span class="arr">→</span></a></article>
+      <article class="poster hot rv"><span class="num">приклад</span><h3 class="sk">Цей сайт</h3><p>Я зробив його сам: дизайн, анімації, перегляд робіт і мобільну версію. Так само зроблю для вашого бізнесу.</p><p class="pen" style="font-size:22px">+ рекламні відео, рілс і креативи</p>
+        <a class="btn" href="https://t.me/yashhh_o">Хочу такий <span class="arr">→</span></a></article>
+    </div>
+  </div>
+</section>
+
+<!-- WORKS -->
+<section class="band wall" id="works" style="padding-top:0">
+  <img class="bgtag" src="img/tag4.png" alt="" style="right:2%;top:-30px;width:min(360px,50vw);--r:-5deg">
+  <div class="wrap over">
+    <div class="sec-h"><div><span class="kick mono">02 · Роботи</span><h2 class="sk rv">Що я зробив</h2></div><p class="rv">Натисніть на роботу, і відкриються всі матеріали проєкту: відео, сторіс, пости.</p></div>
+    <div class="works" id="grid"></div>
+    <div class="yours rv"><p><strong>Тут буде ваш проєкт.</strong> Досвід — понад 7 місяців. Беру нові проєкти і віддаюсь кожному повністю.</p><a class="btn" href="https://t.me/yashhh_o">Запропонувати задачу <span class="arr">→</span></a></div>
+    <p class="fine">ТРАСА, KOTLETA, ПІДʼЇЗД і SVITLO — концепти вигаданих брендів для портфоліо.</p>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="band wall" id="how" style="padding-top:0">
+  <img class="bgtag" src="img/tag2.png" alt="" style="right:4%;top:-20px;width:min(460px,60vw);--r:6deg">
+    <div class="wrap over">
+    <div class="sec-h"><div><span class="kick mono">03 · Як працюю</span><h2 class="sk rv">4 кроки</h2></div><p class="rv">Від першого повідомлення до готового результату.</p></div>
+    <ol class="steps">
+      <li class="rv"><b>Консультація</b><span>Розповідаєте про бізнес і задачу. Безкоштовно.</span></li>
+      <li class="rv"><b>Пропозиція</b><span>Пояснюю, що зроблю, скільки коштує і за який час.</span></li>
+      <li class="rv"><b>Перший варіант</b><span>Показую чернетку за 1–3 дні, вношу правки.</span></li>
+      <li class="rv"><b>Запуск</b><span>Все працює, а я пояснюю, як цим користуватися.</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="band wall about" id="about" style="padding-top:0">
+  <div class="wrap over about-grid">
+    <div class="me rv"><img src="img/me-grunge.jpg" alt="Олександр Ященко" width="900" height="900" loading="lazy"></div>
+    <div>
+      <span class="kick mono">04 · Про мене</span>
+      <h2 class="sk rv">Привіт, я Саша</h2>
+      <p class="rv">Мені 20, я з Києва. Роблю сайти й Telegram-ботів, а ще рекламні відео і креативи.</p>
+      <p class="rv">Досвід — понад 7 місяців. Даю швидкість, увагу до вашої задачі, чесну ціну і бажання зробити краще, ніж просили. Досвід у продажах допомагає думати про те, щоб вам писали й купували.</p>
+      <p class="rv">Поза роботою займаюсь музикою і тату. А вдома живе рудий кіт, мій головний критик: саме він сидить на картці вгорі сайту.</p>
+      <div class="chips rv"><span class="h">Вайбкодинг</span><span class="h">Сайти</span><span class="h">Telegram-боти</span><span>AI-відео</span><span>Креативи</span><span>Монтаж</span><span>Озвучка</span><span>Тексти</span><span>Музика</span><span>Тату</span><span>Рудий кіт 🐈</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="band wall contact" id="contact">
+  <img class="bgtag" src="img/tag1.png" alt="" style="right:-6%;top:30px;width:min(700px,80vw);--r:5deg">
+  <img class="bgtag" src="img/tag3.png" alt="" style="left:-4%;bottom:40px;width:min(520px,70vw);--r:-4deg">
+    <div class="wrap over">
+    <span class="kick mono">05 · Контакти</span>
+    <h2 class="sk rv">Пиши <span class="pinkt">мені</span></h2>
+    <p class="lead rv">Сайт, бот чи відео? Розкажіть про задачу, і я безкоштовно підкажу, що підійде саме вам. Найшвидше відповідаю в Telegram.</p>
+    <a class="btn spray rv" href="https://t.me/yashhh_o">Написати в Telegram <span class="arr">→</span></a>
+    <div class="links">
+      <a class="lk rv" href="https://t.me/yashhh_o"><span><small>Telegram</small><b>@yashhh_o</b></span></a>
+      <a class="lk rv" href="mailto:Yashchenko2077@gmail.com"><span><small>Email</small><b>Yashchenko2077@gmail.com</b></span><button class="cp" type="button" data-copy="Yashchenko2077@gmail.com">Скопіювати</button></a>
+      <a class="lk rv" href="tel:+380960759475"><span><small>Телефон</small><b>+380 96 075 94 75</b></span><button class="cp" type="button" data-copy="+380960759475">Скопіювати</button></a>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span class="mono">© 2026 Олександр Ященко</span><span class="mono">Київ · працюю віддалено</span></div></footer>
+
+<dialog id="pv" aria-labelledby="pvt">
+  <div class="pv-h"><span class="mono" id="pvf"></span><button class="pv-x" id="pvx" type="button" aria-label="Закрити">×</button></div>
+  <div class="pv-body" tabindex="-1" autofocus>
+    <div class="pv-info"><h3 class="sk" id="pvt"></h3><div class="tags" id="pvtags"></div><h4>Задача</h4><p id="pvtask"></p><h4>Що зроблено</h4><ul id="pvdid"></ul><a class="btn spray" href="https://t.me/yashhh_o">Хочу таке для бізнесу <span class="arr">→</span></a></div>
+    <div class="pv-g" id="pvg"></div>
+  </div>
+</dialog>
+
+<script>
+{
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const G = p => "img/g/" + p.replace(/\//g,"__");
+
+const TAGS = {
+ sanya:`<svg viewBox="0 0 400 190"><g fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" filter="url(#spr)"><path pathLength="1" d="M74 52 C56 22 14 30 26 62 C36 88 84 86 80 120 C76 150 30 152 20 128"/><path pathLength="1" d="M98 146 L130 44 L160 146 M108 108 L156 100"/><path pathLength="1" d="M176 148 L180 48 L220 146 L224 42"/><path pathLength="1" d="M238 42 L262 96 L288 38 M262 96 L256 150"/><path pathLength="1" d="M292 150 L324 48 L356 150 M302 112 L352 104"/><path pathLength="1" stroke-width="7" d="M10 172 C120 158 250 184 390 160"/></g></svg>`,
+ yasha:`<svg viewBox="0 0 900 300"><g fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" filter="url(#spr)"><path pathLength="1" d="M40 40 L90 150 L140 30 M90 150 L70 260 C64 290 20 290 10 260"/><path pathLength="1" d="M150 270 L210 40 L270 260 M130 190 L300 160"/><path pathLength="1" d="M400 40 L330 100 L410 160 L330 250 L380 270"/><path pathLength="1" d="M450 20 L440 270 M540 40 L550 260 M420 170 L580 130"/><path pathLength="1" d="M580 270 L640 50 L700 260 M560 200 L760 160 C860 140 900 200 860 230 C800 270 680 250 700 210"/></g></svg>`,
+ star:`<svg viewBox="0 0 220 180"><g fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" filter="url(#spr)"><path pathLength="1" d="M110 12 L110 150 M40 80 L180 80 M60 30 L160 130 M160 30 L60 130"/><path pathLength="1" stroke-width="5" d="M18 166 C80 154 150 176 212 160"/></g></svg>`,
+ crown:`<svg viewBox="0 0 90 60"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" filter="url(#spr)"><path pathLength="1" d="M8 48 L12 14 L30 34 L45 8 L60 34 L78 14 L82 48 Z"/></g></svg>`
+};
+$$(".gt").forEach(t => t.innerHTML = TAGS[t.dataset.t]);
+/* cut-out paper letters */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function cut(el){
+  const walk=n=>{ [...n.childNodes].forEach(c=>{
+    if(c.nodeType===3){ const frag=document.createDocumentFragment();
+      c.textContent.split(/(\s+)/).forEach(w=>{ if(!w) return; if(/^\s+$/.test(w)){ frag.append(" "); return; }
+        const ws=document.createElement("span"); ws.className="w";
+        [...w].forEach(ch=>{ const s=document.createElement("span"); s.className="lt"; s.textContent=ch;
+          s.style.cssText=`--rt:${rnd(-5,5).toFixed(1)}deg;--ty:${rnd(-.06,.06).toFixed(2)}em;--c1:${rnd(0,10)|0}%;--c2:${rnd(0,10)|0}%;--c3:${rnd(0,6)|0}px;--c4:${rnd(0,6)|0}px`; ws.append(s); });
+        frag.append(ws); });
+      c.replaceWith(frag); }
+    else if(c.nodeType===1 && c.tagName!=="svg") walk(c); }); };
+  if(!el.getAttribute("aria-label")) el.setAttribute("aria-label",el.textContent.trim());
+  walk(el); [...el.querySelectorAll(".lt,.w")].forEach(x=>x.setAttribute("aria-hidden","true"));
+}
+$$(".sk").forEach(cut);
+window.__cut=cut;
+/* cartoon guy follows the cursor */
+{ const guy=$("#guy"); if(guy){ const pups=guy.querySelectorAll(".pup");
+  const look=(cx,cy)=>{ const r=guy.getBoundingClientRect(); const ex=r.left+r.width*.47, ey=r.top+r.height*.27, m=r.width*.045;
+    const dx=cx-ex, dy=cy-ey, d=Math.hypot(dx,dy)||1, k=Math.min(1,d/260); pups.forEach(p=>p.style.transform=`translate(${dx/d*m*k}px,${dy/d*m*.8*k}px)`); };
+  addEventListener("pointermove",e=>look(e.clientX,e.clientY),{passive:true});
+  addEventListener("touchstart",e=>{ const t=e.touches[0]; if(t) look(t.clientX,t.clientY); },{passive:true});
+  if(!reduce) setInterval(()=>{ guy.classList.add("blink"); setTimeout(()=>guy.classList.remove("blink"),140); },3400); } }
+/* rotating hook */
+{ const words=["писали самі","купували","замовляли","поверталися"];  let k=0; const rot=$("#rot"), ul=$("#ulsvg");
+  if(!reduce) setInterval(()=>{ rot.classList.add("out"); ul.classList.add("re");
+    setTimeout(()=>{ k=(k+1)%words.length; rot.textContent=words[k]; cut(rot); rot.classList.remove("out"); requestAnimationFrame(()=>requestAnimationFrame(()=>ul.classList.remove("re"))); },450); },2600); }
+/* photo follows the mouse a little */
+
+
+const P = [
+ {t:"ТРАСА, мережа АЗС",s:"Бренд з нуля, рекламний рілс, сторіс і креативи",cover:"video/trasa.jpg",tags:["Концепт","Тестове завдання","Рілс","Сторіс","Таргет"],
+  task:"Тестове завдання для агенції: створити бренд АЗС і зробити для нього пости, сторіс, рекламний рілс і статичні креативи 9:16.",
+  did:["Придумав бренд з нуля: назва, логотип, фірмові кольори і слоган «Зупинись. Ти вже майже вдома»","Рекламний рілс: згенерував кадри з одним і тим самим водієм, оживив їх у Google Flow, змонтував і озвучив","Три сторіс з опитуванням, квізом і акцією та два креативи для таргету з різними офферами для A/B-тесту"],
+  m:[["v","img/video/trasa.mp4","video/trasa.jpg","Рекламний рілс"],["i","trasa/story_1_TRASA.jpg","Сторіс з опитуванням"],["i","trasa/story_2_TRASA.jpg","Сторіс з квізом"],["i","trasa/story_3_TRASA.jpg","Сторіс з акцією"],["i","trasa/creative_1_TRASA.jpg","Креатив «Кожна 6-та кава»"],["i","trasa/creative_2_TRASA.jpg","Креатив «−2 ₴/л»"]]},
+ {t:"Мультфільм з ШІ",s:"Анімація для YouTube, 5,5 хв",cover:"video/f301.jpg",tags:["ШІ-анімація","Консистентність персонажів","Локалізація"],
+  task:"Анімаційна історія про хлопця, дівчину і рудого кота для мого YouTube-каналу. Повне відео близько 5,5 хв, мова англійська.",
+  did:["Персонажі не змінюються від кадру до кадру: однакові обличчя, одяг і стиль у кожній сцені","Сценарій, генерація сцен, монтаж і озвучка англійською","Можу перекласти й переозвучити відео будь-якою мовою"],
+  m:[["v","img/video/highlights.mp4","video/f301.jpg","Нарізка ключових моментів"],["i","video/f5.jpg","Ранок героя"],["i","video/f75.jpg","Знайомство з дівчиною"],["i","video/f203.jpg","Побачення, на яке прийшов кіт"],["i","video/f245.jpg","У лікаря"],["i","video/f326.jpg","Фінал за котом"]]},
+ {t:"KOTLETA",s:"Доставка бургерів: креатив і серія постів",cover:"kotleta-ad.jpg",tags:["Концепт","Таргет","Серія постів","Food"],
+  task:"Вигаданий бренд доставки бургерів. Треба продати першу доставку і зробити стрічку, від якої хочеться їсти.",
+  did:["Рекламний креатив з інсайтом «Дощ — не привід готувати» і оффером: безкоштовна доставка першого замовлення","Серія постів в одному фірмовому стилі: помаранчевий і чорний, макро, жорстке світло","Пост-комбо з ціною, щоб показати, як подавати меню і акції"],
+  m:[["i","kotleta-ad.jpg","Креатив для таргету"],["i","kotleta-juicy.jpg","Пост «Соковитість, яку чути»"],["i","kotleta-combo.jpg","Пост з комбо і ціною"]]},
+ {t:"SVITLO",s:"Інвертори: продати спокій під час відключень",cover:"svitlo-ad.jpg",tags:["Концепт","Таргет","Серія постів","Техніка"],
+  task:"Вигаданий бренд інверторів. Продати не техніку, а спокій під час відключень.",
+  did:["Головний образ: усе місто темне, і світиться лише одне вікно. Його зрозуміло без слів","Серія з трьох постів: що працюватиме, порівняння з генератором, ситуація з дедлайном","Оффер для таргету: розстрочка, монтаж за день і кнопка «Підібрати інвертор»"],
+  m:[["i","svitlo-ad.jpg","Креатив «Коли в місті темно»"],["i","svitlo-what.jpg","Що працює без світла"],["i","svitlo-vs.jpg","Генератор чи інвертор"],["i","svitlo-deadline.jpg","«Дедлайн не чекає»"]]},
+ {t:"ПІДʼЇЗД",s:"Streetwear-бренд: анонс дропу і лукбук",cover:"pidyizd-drop.jpg",tags:["Концепт","Анонс дропу","Лукбук","Одяг"],
+  task:"Вигаданий бренд вуличного одягу з естетикою спальних районів. Треба розігріти аудиторію перед обмеженим дропом.",
+  did:["Анонс дропу з дефіцитом: «50 худі. Без рестоку.», дата і час старту","Лукбук і flat lay з упізнаваними деталями: панельки, ключ від домофона, Nokia","Єдина візуальна мова: плівкове зерно, спалах, приглушені зелені й сірі тони"],
+  m:[["i","pidyizd-drop.jpg","Анонс «Дроп 01»"],["i","pidyizd-roof.jpg","Лукбук на даху"],["i","pidyizd-flatlay.jpg","Flat lay «Все, що треба для вечора»"]]},
+ {t:"Nails Сашка",s:"Nail-студія: мем-креатив для Instagram",cover:"nails-photo.jpg",tags:["Instagram","Рекламний креатив","Мем-маркетинг"],
+  task:"Привести нових клієнтів у nail-студію через Instagram і виділитися серед однакових фото манікюру.",
+  did:["Гумористична концепція: впізнаваний «брутальний» клієнт на манікюрі, щоб пост хотілося переслати друзям","Дві версії: фотореалістичний пост і обкладинка у стилі ігрової заставки","Тексти: оффер, три переваги студії і заклик записатися"],
+  m:[["i","nails-photo.jpg","Рекламний пост 1:1"],["i","nails-gta.jpg","Версія в стилі заставки гри"]]},
+ {t:"VOLTAGE",s:"Техно-вечірки: афіші для двох міст",cover:"voltage-vinnytsia.jpg",tags:["Афіші подій","Продаж квитків","Дві локації"],
+  task:"Афіші для серії техно-подій у різних містах, з якими хочеться купити квиток.",
+  did:["Єдиний стиль серії, але своя палітра для кожного міста","Чітка ієрархія: назва, місто, дата, жанр і «Tickets on sale»","Подача для Вінниці як для першого рейву в місті"],
+  m:[["i","voltage-vinnytsia.jpg","Вінниця"],["i","voltage-lviv.jpg","Львів"]]},
+ {t:"ZHAR",s:"Кав'ярня: осінній візуал зі слоганом",cover:"zhar.jpg",tags:["Рекламний візуал","Слоган","Сезонна кампанія"],
+  task:"Осінній візуал для кав'ярні, який зупиняє людей у міському потоці.",
+  did:["Слоган «Місто біжить. Ти — зупинись.» на контрасті розмитого натовпу і спокійної чашки кави","Типографіка в стилі вирізаних з журналу літер","Тепла осіння палітра у фірмових кольорах"],
+  m:[["i","zhar.jpg","Осінній рекламний візуал"]]},
+ {t:"Атмосферний контент",s:"Нічні кадри для брендів і подій",cover:"night-stairs.jpg",tags:["Фото","Lifestyle","Нічна естетика"],
+  task:"Живий кадр без постановки для акаунтів, які продають настрій: бари, події, бренди одягу.",
+  did:["Теплий нічний світ, плівкова зернистість і справжні локації","Кадри, які підходять для стрічки, сторіз і обкладинок"],
+  m:[["i","night-balcony.jpg","Нічна вечірка, балкон"],["i","night-stairs.jpg","Під'їзд, нічна зйомка"]]}
+];
+const notes=["бренд з нуля","мультик з ШІ","смачно","одне вікно","дроп 01","мем-креатив","рейв","осінь","ніч"];
+const word = n => n===1?"робота":(n<5?"роботи":"робіт");
+$("#grid").innerHTML = P.map((p,i)=>`<button class="work rv" type="button" data-i="${i}">
+  <span class="cv"><img src="${G(p.cover)}" alt="${esc(p.t)}" loading="lazy">${p.m.some(x=>x[0]==="v")?'<span class="vid">▶ відео</span>':""}
+  <span class="cnt">${p.m.length} ${word(p.m.length)}</span><span class="open">↗</span></span>
+  <span class="tag">${notes[i]||""}</span>
+  <b>${esc(p.t)}</b><small>${esc(p.s)}</small></button>`).join("");
+
+const pv=$("#pv");
+function openP(i){
+  const p=P[i];
+  $("#pvf").textContent=`${String(i+1).padStart(2,"0")} / ${p.m.length} ${word(p.m.length)}`;
+  $("#pvt").textContent=p.t; $("#pvt").removeAttribute("aria-label"); if(window.__cut) __cut($("#pvt"));
+  $("#pvtags").innerHTML=p.tags.map(t=>`<span>${esc(t)}</span>`).join("");
+  $("#pvtask").textContent=p.task;
+  $("#pvdid").innerHTML=p.did.map(d=>`<li>${esc(d)}</li>`).join("");
+  $("#pvg").innerHTML=p.m.map(x=>x[0]==="v"
+    ?`<figure><video controls playsinline preload="metadata" poster="${G(x[2])}" src="${x[1]}"></video><figcaption>${esc(x[3])}</figcaption></figure>`
+    :`<figure><img src="${G(x[1])}" alt="${esc(x[2])}" loading="lazy"><figcaption>${esc(x[2])}</figcaption></figure>`).join("");
+  pv.querySelector(".pv-body").scrollTop=0;
+  pv.showModal ? pv.showModal() : pv.setAttribute("open","");
+  document.body.style.overflow="hidden";
+}
+const closeP=()=>{ pv.close ? pv.close() : pv.removeAttribute("open"); };
+pv.addEventListener("close",()=>{ document.body.style.overflow=""; pv.querySelectorAll("video").forEach(v=>v.pause()); });
+$("#pvx").addEventListener("click",closeP);
+pv.addEventListener("click",e=>{ if(e.target===pv) closeP(); });
+document.addEventListener("click",e=>{ const w=e.target.closest(".work"); if(w) openP(+w.dataset.i); });
+window.__openP=openP;
+
+document.addEventListener("click",async e=>{
+  const c=e.target.closest(".cp"); if(!c) return;
+  e.preventDefault(); e.stopPropagation();
+  try{ await navigator.clipboard.writeText(c.dataset.copy); c.textContent="Скопійовано ✓"; }catch{ c.textContent=c.dataset.copy; }
+  setTimeout(()=>c.textContent="Скопіювати",2000);
+});
+
+if("IntersectionObserver" in window && !reduce){
+  document.documentElement.classList.add("anim");
+  const els=$$(".rv,.gt");
+  els.forEach(el=>{ if(el.classList.contains("rv")){ const i=[...el.parentElement.children].indexOf(el); el.style.setProperty("--d",(i%4)*90+"ms"); } });
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }),{rootMargin:"0px 0px -8% 0px"});
+  els.forEach(el=>io.observe(el));
+}
+}
+</script>
+</body>
+</html>
