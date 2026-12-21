@@ -392,27 +392,24 @@ def ig_static():
     header(VID_Y + VID_H + 330)
     img.paste(cov.crop((0, 0, 1080, H_IG - (VID_Y + VID_H + 440))), (0, VID_Y + VID_H + 440))
     return img
-IG_BASE = ig_static()
-def ig_frame(video, t_like, likes0=24812):
-    img = IG_BASE.copy(); d = ImageDraw.Draw(img)
-    v = cv2.resize(video, (1080, VID_H), interpolation=cv2.INTER_AREA)
-    img.paste(Image.fromarray(cv2.cvtColor(v, cv2.COLOR_BGR2RGB)), (0, VID_Y))
-    liked = t_like is not None and t_like >= 0
-    y = VID_Y + VID_H + 62
-    sc = 1.0 + (0.25 * math.sin(clamp(t_like / 0.35) * math.pi) if liked else 0)
-    hp = heart_pts(70, y, 62 * sc)
-    if liked: d.polygon(hp, fill=(255, 48, 64))
-    else: d.line(hp + [hp[0]], fill="white", width=5, joint="curve")
-    d.ellipse((140, y - 30, 204, y + 30), outline="white", width=5); d.polygon([(146, y + 18), (138, y + 36), (162, y + 26)], fill="white")
-    p = [(240, y - 28), (304, y - 28), (262, y + 32), (258, y - 2)]
-    d.line(p + [p[0]], fill="white", width=5, joint="curve"); d.line([(258, y - 2), (304, y - 28)], fill="white", width=5)
-    b = [(990, y - 32), (1030, y - 32), (1030, y + 32), (1010, y + 14), (990, y + 32)]
-    d.line(b + [b[0]], fill="white", width=5, joint="curve")
-    d.text((40, y + 58), f"{likes0 + (1 if liked else 0):,} likes", font=font("SemiBold", 30), fill="white")
-    d.text((40, y + 104), "pauperd", font=font("SemiBold", 30), fill="white")
-    d.text((180, y + 104), "Red Gold Rise — out now on Spotify", font=font("Regular", 30), fill=(230, 230, 230))
-    d.text((40, y + 150), "View all 1,204 comments", font=font("Regular", 28), fill=(150, 150, 150))
-    return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+def sf_static():
+    """San Francisco photo fills the screen; the clip sits in the middle, nothing else competes"""
+    sf = cv2.imread(f"{S}/scenes_r/sf_2x.png"); h0, w0 = sf.shape[:2]
+    sc = W_IG / w0; sf = cv2.resize(sf, (W_IG, int(round(h0 * sc))), interpolation=cv2.INTER_AREA)
+    y0 = (sf.shape[0] - H_IG) // 2; sf = sf[y0:y0 + H_IG].astype(np.float32)
+    # gentle dim toward the clip so the eye lands on it
+    yy = np.abs(np.arange(H_IG) - (VID_Y + VID_H / 2))[:, None, None] / (H_IG / 2)
+    sf *= (0.80 + 0.20 * np.clip(yy * 1.6 - 0.35, 0, 1))
+    # soft contact shadow above/below the clip
+    sh = np.zeros((H_IG, W_IG), np.float32); sh[VID_Y - 4:VID_Y + VID_H + 22] = 1
+    sh = cv2.GaussianBlur(sh, (0, 0), 22)[..., None]
+    sf *= (1 - 0.55 * sh)
+    return np.clip(sf, 0, 255).astype(np.uint8)
+IG_BASE = sf_static()
+def ig_frame(video, t_like=None, likes0=0):
+    img = IG_BASE.copy()
+    img[VID_Y:VID_Y + VID_H] = cv2.resize(video, (1080, VID_H), interpolation=cv2.INTER_AREA)
+    return img
 
 def phone_screen(ig, on=1.0):
     scr = np.zeros((SCR_H, SCR_W, 3), np.uint8)
@@ -540,49 +537,128 @@ def rot3d_quad(cx, cy, size, rx, ry, rz=0.0, zdist=2.2, scale=1.0):
     f = zdist * size
     return np.float64([(cx + scale * p[0] * f / (f + p[2]), cy + scale * p[1] * f / (f + p[2])) for p in P])
 
-EC = dict(cov=640, cov_y=760, t1=1225, t2=1310, pill=1460, arrow=1575, fs=104) if FMT == "916" else \
-     dict(cov=470, cov_y=330, t1=630, t2=700, pill=815, arrow=880, fs=84)
+EC = dict(cov=600, cov_y=700, t1=1140, t2=1232, pill=1395, arrow=1520, fs=100, al=140) if FMT == "916" else \
+     dict(cov=430, cov_y=300, t1=585, t2=655, pill=775, arrow=850, fs=80, al=100)
+
+def rot_m(rx, ry):
+    Rx = np.array([[1, 0, 0], [0, math.cos(rx), -math.sin(rx)], [0, math.sin(rx), math.cos(rx)]])
+    Ry = np.array([[math.cos(ry), 0, math.sin(ry)], [0, 1, 0], [-math.sin(ry), 0, math.cos(ry)]])
+    return Ry @ Rx
+def proj(P, cx, cy, R, f):
+    Q = np.float64(P) @ R.T
+    return np.float64([(cx + q[0] * f / (f + q[2]), cy + q[1] * f / (f + q[2])) for q in Q])
+
+def paste_rgba(frame, rgba, quad):
+    h, w = rgba.shape[:2]
+    Hm = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32(quad))
+    c = cv2.warpPerspective(rgba[..., :3], Hm, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)
+    a = cv2.warpPerspective(rgba[..., 3], Hm, (W, H), flags=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255
+    return (c * a + frame * (1 - a)).astype(np.uint8)
+
+def make_disc(D=1000):
+    yy, xx = np.mgrid[0:D, 0:D].astype(np.float32); r = np.hypot(xx - D / 2, yy - D / 2) / (D / 2)
+    th = np.arctan2(yy - D / 2, xx - D / 2)
+    v = 14 + 10 * (0.5 + 0.5 * np.sin(r * 260)) * (r > 0.38)            # grooves
+    v = v + 70 * np.cos(2 * th - 0.6) ** 16 * (r > 0.36)                 # light streak
+    img = np.dstack([v, v, v]).clip(0, 255).astype(np.uint8)
+    a = (np.clip((1 - r) * D / 2, 0, 1) * 255).astype(np.uint8)
+    rgba = np.dstack([img, a])
+    lab = circle_logo(int(D * 0.36)).convert("RGBA"); pil = Image.fromarray(cv2.cvtColor(rgba, cv2.COLOR_BGRA2RGBA))
+    pil.alpha_composite(lab, (int(D / 2 - D * 0.18), int(D / 2 - D * 0.18)))
+    ImageDraw.Draw(pil).ellipse((D / 2 - 9, D / 2 - 9, D / 2 + 9, D / 2 + 9), fill=(20, 20, 20, 255))
+    return pil
+DISC = make_disc()
+EDGE_COL = COVER[:, -40:].reshape(-1, 3).mean(0) * 0.85
+
+def layer_alpha(lay, a):
+    if a >= 1: return lay
+    al = lay.getchannel("A").point(lambda v: int(v * a)); lay.putalpha(al); return lay
+
+def spotify_icon(d, cx, cy, r, bg=(16, 16, 16), fg=(30, 215, 96)):
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=bg)
+    for w_, dy, wd in [(1.24, -0.36, 0.17), (1.0, 0.02, 0.14), (0.76, 0.36, 0.12)]:
+        rw = r * w_ / 2
+        d.arc((cx - rw, cy + dy * r - rw * 0.55 + 0.25 * r, cx + rw, cy + dy * r + rw * 0.55 + 0.25 * r), 200, 340, fill=fg, width=max(3, int(wd * r)))
+
+def button3d(pil, cx, cy, bw, bh, a, press=0.0):
+    depth = int(round((14 - 9 * press) * bh / 118)); cy = cy + (14 - depth) * 0.5
+    lay = Image.new("RGBA", pil.size, (0, 0, 0, 0))
+    sh = Image.new("RGBA", pil.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((cx - bw / 2 + 6, cy - bh / 2 + depth + 14, cx + bw / 2 + 6, cy + bh / 2 + depth + 18), bh / 2, fill=(0, 0, 0, 160))
+    lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(14)))
+    d = ImageDraw.Draw(lay)
+    for k in range(depth, 0, -1): d.rounded_rectangle((cx - bw / 2, cy - bh / 2 + k, cx + bw / 2, cy + bh / 2 + k), bh / 2, fill=(12, 118, 50, 255))
+    face = np.zeros((int(bh), int(bw), 4), np.uint8); yy = np.linspace(0, 1, int(bh))[:, None]
+    face[..., 0] = (70 - 46 * yy).astype(np.uint8); face[..., 1] = (238 - 30 * yy).astype(np.uint8); face[..., 2] = (126 - 38 * yy).astype(np.uint8); face[..., 3] = 255
+    fm = Image.new("L", (int(bw), int(bh)), 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, int(bw) - 1, int(bh) - 1), bh / 2, fill=255)
+    fi = Image.fromarray(face, "RGBA"); fi.putalpha(fm); lay.alpha_composite(fi, (int(cx - bw / 2), int(cy - bh / 2)))
+    hl = Image.new("RGBA", pil.size, (0, 0, 0, 0)); ImageDraw.Draw(hl).rounded_rectangle((cx - bw / 2 + bh * 0.3, cy - bh / 2 + 5, cx + bw / 2 - bh * 0.3, cy - bh / 2 + bh * 0.26), bh * 0.13, fill=(255, 255, 255, 55)); lay.alpha_composite(hl.filter(ImageFilter.GaussianBlur(2)))
+    f = font("Bold", int(bh * 0.42)); lab = "Listen on Spotify"; tw = f.getlength(lab); ir = bh * 0.27
+    x0 = cx - (2 * ir + bh * 0.16 + tw) / 2
+    spotify_icon(d, x0 + ir, cy, ir)
+    d.text((x0 + 2 * ir + bh * 0.16, cy), lab, font=f, fill=(10, 10, 10, 255), anchor="lm")
+    pil.alpha_composite(layer_alpha(lay, a))
+
+def arrow3d(pil, cx, y0, L, a):
+    lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    hw = L * 0.30; sw = L * 0.06
+    def shape(dx, dy): return [(cx - sw + dx, y0 + dy), (cx + sw + dx, y0 + dy), (cx + sw + dx, y0 + L * 0.62 + dy), (cx + hw + dx, y0 + L * 0.62 + dy), (cx + dx, y0 + L + dy), (cx - hw + dx, y0 + L * 0.62 + dy), (cx - sw + dx, y0 + L * 0.62 + dy)]
+    sh = Image.new("RGBA", pil.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).polygon(shape(8, 16), fill=(0, 0, 0, 150)); lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)))
+    for k in range(7, 0, -1): d.polygon(shape(k * 0.5, k), fill=(150, 140, 130, 255))
+    d.polygon(shape(0, 0), fill=(255, 255, 255, 255))
+    pil.alpha_composite(layer_alpha(lay, a))
+
 def end_overlay(fr, t):
     pil = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)).convert("RGBA")
     a1 = ease_out(lin(t, 0.55, 0.95)); a2 = ease_out(lin(t, 0.75, 1.15)); a3 = ease_out(lin(t, 1.0, 1.35))
-    def txt(y, s, f, col, a, dy=30):
-        if a <= 0: return
-        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).text((W // 2, y + dy * (1 - a)), s, font=f, fill=col + (int(255 * a),), anchor="mm")
-        pil.alpha_composite(lay)
-    txt(EC["t1"], "PAUPER D", font("SemiBold", 44), (255, 214, 120), a1)
-    txt(EC["t2"], "Red Gold Rise", font("ExtraBold", EC["fs"]), (255, 255, 255), a1)
+    if a1 > 0:
+        dy = 30 * (1 - a1)
+        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0))
+        text3d(lay, (W // 2, EC["t1"] + dy), "PAUPER D", font("Black", 44 if FMT == "916" else 36), (255, 206, 92), 0.22, depth=4, side=(120, 70, 10))
+        text3d(lay, (W // 2, EC["t2"] + dy), "Red Gold Rise", font("ExtraBold", EC["fs"]), (255, 255, 255), 0.0, depth=12 if FMT == "916" else 9, side=(120, 22, 26))
+        pil.alpha_composite(layer_alpha(lay, a1))
     if a2 > 0:
-        bs = 0.6 + 0.4 * ease_out_back(lin(t, 0.75, 1.15)); bw, bh = 600 * bs, 118 * bs; yP = EC["pill"]
-        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
-        dl.rounded_rectangle((W / 2 - bw / 2, yP - bh / 2, W / 2 + bw / 2, yP + bh / 2), bh / 2, fill=(30, 215, 96, int(255 * a2)))
-        dl.text((W / 2, yP), "Listen on Spotify", font=font("Bold", int(52 * bs)), fill=(10, 10, 10, int(255 * a2)), anchor="mm")
-        pil.alpha_composite(lay)
+        bs = 0.6 + 0.4 * ease_out_back(lin(t, 0.75, 1.15)); sc = 1.0 if FMT == "916" else 0.8
+        press = math.sin(math.pi * lin(t, 2.05, 2.35)) if t > 2.0 else 0.0
+        button3d(pil, W / 2, EC["pill"], 620 * bs * sc, 120 * bs * sc, a2, press)
     if a3 > 0:
-        bounce = 18 * abs(math.sin((t - 1.0) * 4.2)); L = 150 if FMT == "916" else 110
-        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay); c = (255, 255, 255, int(255 * a3)); y0 = EC["arrow"] + bounce
-        dl.line([(W / 2, y0), (W / 2, y0 + L)], fill=c, width=14)
-        dl.polygon([(W / 2 - 42, y0 + L - 36), (W / 2 + 42, y0 + L - 36), (W / 2, y0 + L + 26)], fill=c)
-        pil.alpha_composite(lay)
+        bounce = 18 * abs(math.sin((t - 1.0) * 4.2))
+        arrow3d(pil, W / 2, EC["arrow"] + bounce, EC["al"], a3)
     return cv2.cvtColor(np.array(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
 
 def end_card(fr, M, te):
     k = ease_io(lin(te, 0.0, 0.6))
     bg = cv2.GaussianBlur(fr, (0, 0), 1 + 14 * k)
     bg = (bg.astype(np.float32) * (1 - 0.5 * k)).astype(np.uint8)
-    qf = xform(M, Q_PHONE); sc = (qf[:, 0].max() - qf[:, 0].min())
-    p = ease_out(lin(te, 0.05, 0.85))
-    size = lerp(sc * 0.9, EC["cov"], p); cx = lerp(qf[:, 0].mean(), W / 2, p); cy = lerp(qf[:, 1].mean(), EC["cov_y"], p)
-    rx = 0.04 * math.sin(te * 1.4) * p + 0.30 * math.sin(p * math.pi) * 0.6
-    ry = -0.5 * math.sin(p * math.pi) * 0.7 + 0.07 * math.sin(te * 1.2 + 0.3) * p
-    q3 = rot3d_quad(cx, cy, size, rx, ry)
-    sh = np.zeros((H, W), np.uint8); cv2.fillConvexPoly(sh, (q3 + [18, 34]).astype(np.int32), 255)
-    sh = cv2.GaussianBlur(sh, (0, 0), 28).astype(np.float32)[..., None] / 255 * 0.6 * p
-    bg = (bg * (1 - sh)).astype(np.uint8)
-    cov = COVER.copy()
-    g = np.zeros_like(cov, np.float32); xs = np.arange(1000)[None, :] + np.arange(1000)[:, None] * 0.6
-    cov = np.clip(cov + g, 0, 255).astype(np.uint8)
-    fr = paste_quad(bg, cov, q3, mask_round=36)
-    return end_overlay(fr, te)
+    qf = xform(M, Q_PHONE); sc0 = (qf[:, 0].max() - qf[:, 0].min())
+    p = ease_out(lin(te, 0.05, 0.85)); sl = ease_out(lin(te, 0.55, 1.25))
+    size = lerp(sc0 * 0.9, EC["cov"], p); s2 = size / 2
+    cx = lerp(qf[:, 0].mean(), W / 2 - 0.14 * size * sl, p); cy = lerp(qf[:, 1].mean(), EC["cov_y"], p)
+    rx = 0.22 * p + 0.06 * math.sin(te * 1.3) * p + 0.25 * math.sin(p * math.pi) * 0.6
+    ry = 0.50 * p + 0.12 * math.sin(te * 1.05 + 0.4) * p - 0.45 * math.sin(p * math.pi) * 0.6
+    R = rot_m(rx, ry); f = 1.9 * size; dep = 0.06 * size
+    F = proj([[-s2, -s2, 0], [s2, -s2, 0], [s2, s2, 0], [-s2, s2, 0]], cx, cy, R, f)
+    B = proj([[-s2, -s2, dep], [s2, -s2, dep], [s2, s2, dep], [-s2, s2, dep]], cx, cy, R, f)
+    rd = s2 * 0.94; ox = 0.30 * size * sl; zd = dep * 0.5
+    Dq = proj([[ox - rd, -rd, zd], [ox + rd, -rd, zd], [ox + rd, rd, zd], [ox - rd, rd, zd]], cx, cy, R, f)
+    # shadow of sleeve + disc
+    sh = np.zeros((H, W), np.uint8); cv2.fillConvexPoly(sh, (F + [22, 40]).astype(np.int32), 255)
+    if sl > 0: cv2.fillConvexPoly(sh, cv2.convexHull((Dq + [22, 40]).astype(np.int32)), 255)
+    sh = cv2.GaussianBlur(sh, (0, 0), 30).astype(np.float32)[..., None] / 255 * 0.65 * p
+    out = (bg * (1 - sh)).astype(np.uint8)
+    if sl > 0:
+        disc = np.array(DISC.rotate(-math.degrees(te * 1.6), resample=Image.BICUBIC))
+        out = paste_rgba(out, cv2.cvtColor(disc, cv2.COLOR_RGBA2BGRA), Dq)
+    # sleeve thickness: side faces, darker than the front
+    ec = np.float32(EDGE_COL)
+    faces = [(0, 1, 1.0), (1, 2, 0.62), (2, 3, 0.45), (3, 0, 0.75)]
+    for i, j, kf in faces:
+        col = tuple(float(c) for c in ec * kf)
+        poly = np.int32([F[i], F[j], B[j], B[i]])
+        cv2.fillConvexPoly(out, cv2.convexHull(poly), col, lineType=cv2.LINE_AA)
+    cov = COVER.copy().astype(np.float32)
+    yy = np.linspace(0, 1, cov.shape[0])[:, None, None]; cov = cov * (1.06 - 0.16 * yy)   # top-lit
+    out = paste_quad(out, np.clip(cov, 0, 255).astype(np.uint8), F, mask_round=10)
+    return end_overlay(out, te)
 
 # ================================================================= timeline driven by config
 # CFG["scenes"]: list of [kind, t0, t1] ; kinds: phone_open, ig, bill, bus, vinyl, phone_end ; CFG["t_end"], CFG["t_like"]
