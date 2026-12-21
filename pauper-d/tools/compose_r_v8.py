@@ -640,9 +640,11 @@ def frame_at(n):
             M = reveal_cam(still, quad, bc[0], bc[1], bc[2] * drift, xx)
             return render_still(still, M)
         if kind == "phone_end":
-            x = ease_out(lin(t, t0, t0 + 0.85))
+            hold = CFG.get("pe_hold", 0.0)   # seconds the full-screen IG view stays before the pull-out to the phone
+            x = ease_out(lin(t, t0 + hold, t0 + hold + 0.85))
             bc = BASE["phone2"]
-            fr, M = phone_scene(t, bc[2], (bc[0], bc[1]), 1 - x, ig_frame(v, 1.0), 1.0)
+            lk = (like_t if like_t is not None else -1.0) if T_LIKE >= t0 else 1.0
+            fr, M = phone_scene(t, bc[2], (bc[0], bc[1]), 1 - x, ig_frame(v, lk), 1.0)
             te = t - T_END
             return fr if te < 0 else end_card(fr, M, te)
     raise RuntimeError(t)
