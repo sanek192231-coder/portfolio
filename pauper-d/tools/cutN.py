@@ -3,6 +3,7 @@ import subprocess, sys, json
 SRC='/tmp/claude-0/s/921603813878/scratchpad/clip/src.mp4'; FPS=30
 segs=json.loads(sys.argv[1]); total=int(sys.argv[2]); out=sys.argv[3]
 FADE=float(sys.argv[4]) if len(sys.argv)>4 else None
+CURVE=sys.argv[5] if len(sys.argv)>5 else "qsin"
 used=sum(sg[1] for sg in segs[:-1]); segs[-1][1]=total-used
 fc=[]
 for i,sg in enumerate(segs):
@@ -13,6 +14,6 @@ for i,sg in enumerate(segs):
 k=len(segs); T=total/FPS
 fc.append(''.join(f'[v{i}][a{i}]' for i in range(k))+f"concat=n={k}:v=1:a=1[cv][ca]")
 fs=FADE if FADE is not None else T-0.5
-fc.append(f"[ca]afade=t=in:d=0.03,afade=t=out:st={fs}:d={T-fs}:curve=qsin[ao]")
+fc.append(f"[ca]afade=t=in:d=0.03,afade=t=out:st={fs}:d={T-fs}:curve={CURVE}[ao]")
 subprocess.run(['ffmpeg','-v','error','-y','-i',SRC,'-filter_complex',';'.join(fc),'-map','[cv]','-map','[ao]','-r','30','-c:v','libx264','-crf','10','-preset','medium','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-t',str(T),out],check=True)
 print(segs)
