@@ -30,6 +30,7 @@ def clip(n):
     if n not in _clip:
         if len(_clip) > 40: _clip.clear()
         p = f"{CLIPDIR}/{n + 1:04d}.jpg"
+        if CFG.get("cleandir") and os.path.exists(f"{CFG['cleandir']}/{n + 1:04d}.jpg"): p = f"{CFG['cleandir']}/{n + 1:04d}.jpg"
         _clip[n] = cv2.imread(p)
     return _clip[n]
 
@@ -250,44 +251,102 @@ def grad_bg(w, h):
     r = 120 - 70 * y + 0 * x; g = 22 - 10 * y + 0 * x; b = 20 - 8 * y + 0 * x
     return Image.fromarray(np.stack([r, g, b], -1).clip(0, 255).astype(np.uint8))
 
+def tracked(d, xy, text, f, fill, tr=0.0, anchor="mm"):
+    """letter-spaced text; tr = extra spacing as fraction of font size"""
+    sz = f.size; ws = [f.getlength(c) for c in text]; tot = sum(ws) + tr * sz * (len(text) - 1)
+    x, y = xy
+    x0 = x - tot / 2 if anchor[0] == "m" else (x if anchor[0] == "l" else x - tot)
+    for c, w in zip(text, ws):
+        d.text((x0, y), c, font=f, fill=fill, anchor="l" + anchor[1]); x0 += w + tr * sz
+    return tot
+MAROON, CREAM, GOLD = (92, 16, 20), (247, 236, 214), (244, 186, 48)
+def flat_bg(w, h):
+    y = np.linspace(-1, 1, h)[:, None]; x = np.linspace(-1, 1, w)[None, :]
+    v = 1 - 0.22 * (x ** 2 + y ** 2) / 2
+    return Image.fromarray((np.float32(MAROON)[None, None] * v[..., None]).clip(0, 255).astype(np.uint8))
+
 BW, BH = 1456, 528
+CLIP_BW = 1100; CLIP_BX = 0                 # clip on the left (crop keeps every lyric line), compact logo plate on the right
+PANEL_X = CLIP_BW
+def text3d(im, xy, text, f, col, tr, depth=5, side=(60, 14, 16)):
+    """extruded lettering: stacked darker copies + soft shadow, face on top"""
+    lay = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); tracked(ImageDraw.Draw(sh), (xy[0] + depth + 3, xy[1] + depth + 4), text, f, (0, 0, 0, 150), tr)
+    lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)))
+    for k in range(depth, 0, -1):
+        tracked(d, (xy[0] + k * 0.8, xy[1] + k), text, f, side + (255,), tr)
+    tracked(d, xy, text, f, col + (255,), tr)
+    im.alpha_composite(lay)
+
+def plate3d(w, h, r=24, depth=12):
+    """a small raised plate: soft shadow, extruded edge, bevel highlight, gradient face"""
+    W2, H2 = w + depth + 40, h + depth + 40
+    im = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (W2, H2), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((20 + depth, 26 + depth, 20 + w + depth, 26 + h + depth), r, fill=(0, 0, 0, 170))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10)))
+    d = ImageDraw.Draw(im)
+    for k in range(depth, 0, -1):
+        c = int(40 + 30 * (1 - k / depth)); d.rounded_rectangle((20 + k * 0.6, 20 + k, 20 + w + k * 0.6, 20 + h + k), r, fill=(c + 40, c // 3, c // 3, 255))
+    face = np.zeros((h, w, 4), np.uint8)
+    yy = np.linspace(0, 1, h)[:, None]
+    face[..., 0] = (150 - 60 * yy).astype(np.uint8); face[..., 1] = (28 - 10 * yy).astype(np.uint8); face[..., 2] = (30 - 10 * yy).astype(np.uint8); face[..., 3] = 255
+    fm = Image.new("L", (w, h), 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, w - 1, h - 1), r, fill=255)
+    fi = Image.fromarray(face, "RGBA"); fi.putalpha(fm); im.alpha_composite(fi, (20, 20))
+    ImageDraw.Draw(im).rounded_rectangle((21, 21, 20 + w - 2, 20 + h - 2), r, outline=(244, 186, 48, 255), width=3)
+    ImageDraw.Draw(im).rounded_rectangle((25, 25, 20 + w - 6, 20 + h * 0.45), r - 4, outline=(255, 255, 255, 40), width=2)
+    return im
+
+def spotify_hint(im, cx, y, fs=19, ic=24):
+    d = ImageDraw.Draw(im); f = font("SemiBold", fs); lab = "on Spotify"; tw = f.getlength(lab)
+    x0 = cx - (ic + 8 + tw) / 2
+    d.ellipse((x0, y - ic / 2, x0 + ic, y + ic / 2), fill=(30, 215, 96))
+    for w_, dy, wd in [(0.62, -4.2, 3), (0.50, 0.6, 2), (0.38, 4.8, 2)]:
+        bx = x0 + ic / 2; rw = ic * w_ / 2; k = ic / 24
+        d.arc((bx - rw, y + dy * k - rw * 0.55 + 3 * k, bx + rw, y + dy * k + rw * 0.55 + 3 * k), 200, 340, fill=(12, 12, 12), width=max(2, int(wd * k)))
+    d.text((x0 + ic + 8, y), lab, font=f, fill=(226, 214, 196), anchor="lm")
+
 def bill_static():
-    im = grad_bg(BW, BH); d = ImageDraw.Draw(im)
-    lg = circle_logo(250); im.paste(lg, (14, 52), lg)
-    d.text((139, 360), "PAUPER D", font=font("Black", 44), fill=(255, 255, 255), anchor="mm")
-    rasta(d, 30, 412, 248, 436, vertical=True)
-    x = 1206 + 125
-    d.text((x, 120), "RED", font=font("Black", 84), fill=(236, 50, 44), anchor="mm")
-    d.text((x, 205), "GOLD", font=font("Black", 84), fill=(250, 196, 30), anchor="mm")
-    d.text((x, 290), "RISE", font=font("Black", 84), fill=(30, 170, 85), anchor="mm")
-    spotify_pill(d, x, 400, 236, 64, 25)
-    rasta(d, 0, BH - 16, BW, BH)
-    return np.array(im)[..., ::-1].copy()
+    """minimal: raised logo badge + one 3D wordmark, nothing else"""
+    im = flat_bg(BW, BH).convert("RGBA")
+    pw = BW - PANEL_X; cx = PANEL_X + pw // 2; cy = BH // 2 - 30
+    d0 = 136
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).ellipse((cx - d0 / 2 + 7, cy - d0 / 2 + 10, cx + d0 / 2 + 7, cy + d0 / 2 + 10), fill=(0, 0, 0, 170))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(7)))
+    rim = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(rim).ellipse((cx - d0 / 2 - 2, cy - d0 / 2 + 2, cx + d0 / 2 + 2, cy + d0 / 2 + 6), fill=(150, 150, 150, 255))
+    im.alpha_composite(rim)
+    lg = circle_logo(d0); im.alpha_composite(lg, (cx - d0 // 2, cy - d0 // 2))
+    text3d(im, (cx, cy + d0 / 2 + 58), "RED GOLD RISE", font("Black", 30), CREAM, 0.06, depth=4)
+    spotify_hint(im, cx, cy + d0 / 2 + 104)
+    return np.array(im.convert("RGB"))[..., ::-1].copy()
 BILL_BG = bill_static()
 def bill_content(n):
-    c = BILL_BG.copy(); v = cv2.resize(clip(n), (939, BH - 16), interpolation=cv2.INTER_AREA)
-    c[0:BH - 16, 262:262 + 939] = v
-    return screen_content(c, 0.05, (170, 196, 226), 0.40)
+    c = BILL_BG.copy()
+    c[:, CLIP_BX:CLIP_BX + CLIP_BW] = cv2.resize(crop_aspect(clip(n), CLIP_BW / BH, cy=540), (CLIP_BW, BH), interpolation=cv2.INTER_AREA)
+    return screen_content(c, 0.04, (170, 196, 226), 0.36)
 
 UW, UH = 846, 900
+CLIP_UH = 620; CLIP_UY = (UH - CLIP_UH) // 2      # slim bands top/bottom, clip as big as the lyrics allow
 def bus_static():
-    im = grad_bg(UW, UH); d = ImageDraw.Draw(im)
-    y0 = 476
-    lg = circle_logo(250); im.paste(lg, (40, y0 + 40), lg)
-    d.text((316, y0 + 92), "PAUPER D", font=font("Black", 58), fill=(255, 255, 255), anchor="lm")
-    d.text((316, y0 + 160), "Red Gold Rise", font=font("ExtraBold", 54), fill=(250, 196, 30), anchor="lm")
-    spotify_pill(d, 316 + 180, y0 + 250, 360, 70, 30)
-    rasta(d, 0, UH - 30, UW, UH)
-    return np.array(im)[..., ::-1].copy()
+    im = flat_bg(UW, UH).convert("RGBA"); d = ImageDraw.Draw(im)
+    f = font("Black", 34); tw = tracked(ImageDraw.Draw(Image.new("RGBA", (10, 10))), (0, 0), "PAUPER D", f, CREAM, 0.20)
+    lgd = 84; gap = 18; x0 = UW / 2 - (lgd + gap + tw) / 2; yc = CLIP_UY / 2
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).ellipse((x0 + 4, yc - lgd / 2 + 6, x0 + lgd + 4, yc + lgd / 2 + 6), fill=(0, 0, 0, 160))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
+    lg = circle_logo(lgd); im.alpha_composite(lg, (int(x0), int(yc - lgd / 2)))
+    text3d(im, (x0 + lgd + gap + tw / 2, yc + 2), "PAUPER D", f, CREAM, 0.20, depth=3)
+    yb = CLIP_UY + CLIP_UH
+    text3d(im, (UW / 2, yb + 52), "RED GOLD RISE", font("Black", 44), CREAM, 0.06, depth=4)
+    spotify_hint(im, UW / 2, yb + 106, fs=22, ic=28)
+    return np.array(im.convert("RGB"))[..., ::-1].copy()
 BUS_BG = bus_static()
 def bus_content(n, t):
-    c = BUS_BG.copy(); c[0:476] = cv2.resize(clip(n), (UW, 476), interpolation=cv2.INTER_AREA)
-    return screen_content(c, 0.04, (165, 190, 220), 0.40)
+    c = BUS_BG.copy(); c[CLIP_UY:CLIP_UY + CLIP_UH] = cv2.resize(crop_aspect(clip(n), UW / CLIP_UH, cy=555), (UW, CLIP_UH), interpolation=cv2.INTER_AREA)
+    return screen_content(c, 0.03, (165, 190, 220), 0.36)
 
 def subquad(q, u0, v0, u1, v1):
     def P(u, v): return (1 - v) * ((1 - u) * q[0] + u * q[1]) + v * ((1 - u) * q[3] + u * q[2])
     return np.float64([P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)])
-FOCUS = {"bill": (262 / 1456, 0, 1201 / 1456, 512 / 528), "bus": (0, 0, 1, 476 / 900)}
+FOCUS = {"bill": (CLIP_BX / BW, 0, (CLIP_BX + CLIP_BW) / BW, 1), "bus": (0, CLIP_UY / UH, 1, (CLIP_UY + CLIP_UH) / UH)}
 
 def paste_keyed(fr, still_alpha, M, content, quad_frame):
     """content into the screen quad, visible only where the photo's screen was green (fingers/frames stay in front)"""
@@ -314,21 +373,25 @@ def reveal_cam(still, quad, base_cx, base_cy, base_z, x, cover=1.0):
     return cam_clamped(still, cx, cy, z) if x > 0.98 else cam_matrix(cx, cy, z)
 
 # ---- Instagram (landscape post: whole clip, lyrics intact) + next post with the cover
-VID_Y, VID_H = 170, 608
-IG_VIEW_CY = H / 2 if FMT == "916" else 520
+VID_H = 608; VID_Y = 960 - VID_H // 2          # playing video sits in the middle of the screen
+IG_VIEW_CY = H / 2 if FMT == "916" else 960
+W_IG, H_IG = 1080, 1920
 def ig_static():
     img = Image.new("RGB", (W_IG, H_IG), (0, 0, 0)); d = ImageDraw.Draw(img)
     def header(y):
-        d.ellipse((36, y + 52 - 70 + 18, 124, y + 140 - 70 + 18), outline=(225, 48, 108), width=5)
-        img.paste(AVATAR, (41, y + 57 - 52), AVATAR)
+        d.ellipse((36, y + 0, 124, y + 88), outline=(225, 48, 108), width=5)
+        img.paste(AVATAR, (41, y + 5), AVATAR)
         d.text((146, y + 18), "pauperd", font=font("SemiBold", 34), fill="white")
         d.text((146, y + 60), "Pauper D · Red Gold Rise", font=font("Regular", 26), fill=(175, 175, 175))
-        for i in range(3): d.ellipse((1000 + i * 18, y + 42, 1010 + i * 18, y + 52), fill="white")
-    header(52)
-    header(1080)
-    cov = Image.fromarray(cv2.cvtColor(cv2.resize(COVER, (1080, 1080)), cv2.COLOR_BGR2RGB)); img.paste(cov, (0, 1200))
+        for i in range(3): d.ellipse((1000 + i * 18, y + 40, 1010 + i * 18, y + 50), fill="white")
+    # tail of the previous post (cover) + its caption
+    cov = Image.fromarray(cv2.cvtColor(cv2.resize(COVER, (1080, 1080)), cv2.COLOR_BGR2RGB)); img.paste(cov.crop((0, 1080 - 330, 1080, 1080)), (0, 0))
+    d.text((40, 370), "18,406 likes", font=font("SemiBold", 30), fill="white")
+    d.text((40, 414), "pauperd", font=font("SemiBold", 30), fill="white"); d.text((180, 414), "Cover art drop", font=font("Regular", 30), fill=(230, 230, 230))
+    header(VID_Y - 112)
+    header(VID_Y + VID_H + 330)
+    img.paste(cov.crop((0, 0, 1080, H_IG - (VID_Y + VID_H + 440))), (0, VID_Y + VID_H + 440))
     return img
-W_IG, H_IG = 1080, 1920
 IG_BASE = ig_static()
 def ig_frame(video, t_like, likes0=24812):
     img = IG_BASE.copy(); d = ImageDraw.Draw(img)
@@ -336,7 +399,7 @@ def ig_frame(video, t_like, likes0=24812):
     img.paste(Image.fromarray(cv2.cvtColor(v, cv2.COLOR_BGR2RGB)), (0, VID_Y))
     liked = t_like is not None and t_like >= 0
     y = VID_Y + VID_H + 62
-    sc = 1.0 + (0.35 * math.sin(clamp(t_like / 0.35) * math.pi) if liked else 0)
+    sc = 1.0 + (0.25 * math.sin(clamp(t_like / 0.35) * math.pi) if liked else 0)
     hp = heart_pts(70, y, 62 * sc)
     if liked: d.polygon(hp, fill=(255, 48, 64))
     else: d.line(hp + [hp[0]], fill="white", width=5, joint="curve")
@@ -349,13 +412,7 @@ def ig_frame(video, t_like, likes0=24812):
     d.text((40, y + 104), "pauperd", font=font("SemiBold", 30), fill="white")
     d.text((180, y + 104), "Red Gold Rise — out now on Spotify", font=font("Regular", 30), fill=(230, 230, 230))
     d.text((40, y + 150), "View all 1,204 comments", font=font("Regular", 28), fill=(150, 150, 150))
-    out = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
-    if liked and t_like < 0.9:
-        a = math.sin(clamp(t_like / 0.9) * math.pi); s = 110 + 70 * ease_out_back(t_like / 0.3)
-        ov = Image.new("L", (W_IG, H_IG), 0); ImageDraw.Draw(ov).polygon(heart_pts(540, VID_Y + VID_H / 2, s), fill=int(235 * a))
-        m = np.array(ov).astype(np.float32)[..., None] / 255
-        out = (out * (1 - m) + np.array([255, 255, 255]) * m).astype(np.uint8)
-    return out
+    return cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
 
 def phone_screen(ig, on=1.0):
     scr = np.zeros((SCR_H, SCR_W, 3), np.uint8)
@@ -409,7 +466,6 @@ def phone_scene(t, base_z, base_c, x_zoom, ig_img, on):
         Hm = cv2.getPerspectiveTransform(np.float32([[0, 0], [SCR_W, 0], [SCR_W, SCR_H], [0, SCR_H]]), np.float32(qf))
         wp = cv2.warpPerspective(scr, Hm, (W, H), flags=cv2.INTER_LINEAR)
         a = a[..., None]; fr = (wp * a + fr * (1 - a)).astype(np.uint8)
-        if on > 0 and x_zoom < 0.9: fr = screen_sheen(fr, xform(M, q), t, 0.04)
     return fr, M
 
 # ---- vinyl: clip fills the whole picture disc, Pauper D logo on the label
@@ -420,9 +476,46 @@ yy, xx = np.mgrid[0:_sh, 0:_sw].astype(np.float32)
 RR = np.hypot(xx - V_C[0], yy - V_C[1]); TH = np.arctan2(yy - V_C[1], xx - V_C[0])
 GROOVE = (0.5 + 0.5 * np.sin(RR * 1.9)).astype(np.float32)
 DISC_A = np.clip((V_R - 3 - RR) / 3, 0, 1).astype(np.float32) * np.maximum(A_VINYL, (RR < 0.30 * V_R).astype(np.float32))
+ARC = CFG.get("arc_subs", [])
+HIC = {"red": (236, 50, 44), "yellow": (250, 200, 40)}
+_glyph = {}
+def glyph(c, size, col):
+    k = (c, size, col)
+    if k not in _glyph:
+        f = font("Black", size); w = int(f.getlength(c)) + size; h = int(size * 1.9)
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); ImageDraw.Draw(im).text((w / 2, h / 2), c, font=f, fill=col + (255,), anchor="mm", stroke_width=max(4, size // 10), stroke_fill=(10, 10, 10, 255))
+        _glyph[k] = (im, f.getlength(c))
+    return _glyph[k]
+def arc_text(pil, t):
+    act = [a for a in ARC if a[0] <= t < a[1]]
+    if not act: return
+    t0, t1, text, hi, col = act[-1]
+    alpha = clamp((t - t0) / 0.10) * clamp((t1 - t) / 0.10)
+    if alpha <= 0: return
+    r = V_R * 0.80; size = int(V_R * 0.115)
+    f = font("Black", size); sp = 0.04 * size
+    while True:
+        f = font("Black", size); tot = sum(f.getlength(c) for c in text) + sp * (len(text) - 1)
+        if tot <= r * math.pi * 1.02 or size < 40: break
+        size -= 2; sp = 0.04 * size
+    span = tot / r; th = math.pi / 2 + span / 2; words = text.split(" "); wi = 0; inword = False
+    lay = Image.new("RGBA", pil.size, (0, 0, 0, 0))
+    for c in text:
+        if c == " ": wi += 1
+        w = words[wi].strip("!?,.").upper() if wi < len(words) else ""
+        cc = HIC.get(col, (250, 200, 40)) if hi and w == hi.upper() and c != " " else (255, 255, 255)
+        g, adv = glyph(c, size, cc)
+        a = th - (adv / 2) / r
+        gr = g.rotate(-math.degrees(a - math.pi / 2), resample=Image.BICUBIC, expand=True)
+        px = V_C[0] + r * math.cos(a); py = V_C[1] + r * math.sin(a)
+        lay.alpha_composite(gr, (int(px - gr.width / 2), int(py - gr.height / 2)))
+        th -= (adv + sp) / r
+    if alpha < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v * alpha)))
+    pil.alpha_composite(lay)
+
 def vinyl_still(t, video):
     d = int(2 * V_R); x0, y0 = int(V_C[0] - V_R), int(V_C[1] - V_R)
-    v = cv2.resize(crop_aspect(video, 1.3), (d, d), interpolation=cv2.INTER_AREA).astype(np.float32)  # slight squeeze keeps more of each lyric line
+    v = cv2.resize(crop_aspect(video, 1.08), (d, d), interpolation=cv2.INTER_AREA).astype(np.float32)  # slight squeeze keeps more of each lyric line
     canvas = VINYL.astype(np.float32).copy()
     sub = canvas[y0:y0 + d, x0:x0 + d]
     m = DISC_A[y0:y0 + d, x0:x0 + d, None]; g = GROOVE[y0:y0 + d, x0:x0 + d, None]; th = TH[y0:y0 + d, x0:x0 + d, None]
@@ -434,7 +527,8 @@ def vinyl_still(t, video):
     pil = Image.fromarray(cv2.cvtColor(out, cv2.COLOR_BGR2RGB))
     pil.paste(lab, (int(V_C[0] - LABEL_D / 2), int(V_C[1] - LABEL_D / 2)), lab)
     dd = ImageDraw.Draw(pil); dd.ellipse((V_C[0] - 12, V_C[1] - 12, V_C[0] + 12, V_C[1] + 12), fill=(200, 200, 205), outline=(90, 90, 95), width=3)
-    return cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
+    pil = pil.convert("RGBA"); arc_text(pil, t)
+    return cv2.cvtColor(np.array(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
 
 # ---- end card
 def rot3d_quad(cx, cy, size, rx, ry, rz=0.0, zdist=2.2, scale=1.0):
@@ -478,15 +572,14 @@ def end_card(fr, M, te):
     qf = xform(M, Q_PHONE); sc = (qf[:, 0].max() - qf[:, 0].min())
     p = ease_out(lin(te, 0.05, 0.85))
     size = lerp(sc * 0.9, EC["cov"], p); cx = lerp(qf[:, 0].mean(), W / 2, p); cy = lerp(qf[:, 1].mean(), EC["cov_y"], p)
-    rx = 0.10 * math.sin(te * 1.6) * p + 0.55 * math.sin(p * math.pi) * 0.6
-    ry = -0.9 * math.sin(p * math.pi) * 0.7 + 0.16 * math.sin(te * 1.3 + 0.3) * p
+    rx = 0.04 * math.sin(te * 1.4) * p + 0.30 * math.sin(p * math.pi) * 0.6
+    ry = -0.5 * math.sin(p * math.pi) * 0.7 + 0.07 * math.sin(te * 1.2 + 0.3) * p
     q3 = rot3d_quad(cx, cy, size, rx, ry)
     sh = np.zeros((H, W), np.uint8); cv2.fillConvexPoly(sh, (q3 + [18, 34]).astype(np.int32), 255)
     sh = cv2.GaussianBlur(sh, (0, 0), 28).astype(np.float32)[..., None] / 255 * 0.6 * p
     bg = (bg * (1 - sh)).astype(np.uint8)
     cov = COVER.copy()
     g = np.zeros_like(cov, np.float32); xs = np.arange(1000)[None, :] + np.arange(1000)[:, None] * 0.6
-    pos = -300 + 1900 * lin(te, 0.6, 1.6); g += (np.exp(-((xs - pos) / 120) ** 2) * 0.35 * 255)[..., None]
     cov = np.clip(cov + g, 0, 255).astype(np.uint8)
     fr = paste_quad(bg, cov, q3, mask_round=36)
     return end_overlay(fr, te)
@@ -532,7 +625,7 @@ def frame_at(n):
             fr = render_still(still, M); qf = xform(M, q)
             content = bill_content(n) if kind == "bill" else bus_content(n, t)
             fr = paste_keyed(fr, A, M, content, qf)
-            return screen_sheen(fr, qf, t, 0.05)
+            return fr
         if kind == "vinyl":
             still = vinyl_still(t, v)
             bc = BASE["vinyl"]; drift = 1.0 + 0.05 * lin(t, t0, t1)
