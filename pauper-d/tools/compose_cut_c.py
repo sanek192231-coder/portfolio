@@ -110,11 +110,18 @@ def end_card(fr, te):
     out = paste_quad(bg, COVER, q3, (RM * a).astype(np.uint8))
     return end_overlay(out, te)
 
+# 12 s fix: the source shot of the fans dissolves into a repeat of itself; from the caption change (frame 339) the picture goes to the
+# low-angle shot of the same walk-up from the first chorus (src 144, same lyric phase), so it reads as one move towards the stadium.
+SEGS2 = SEGS[:3] + [[339, 144]] + SEGS[3:]; XF0, XFN = 339, 0
+def src2(i):
+    s_ = [x for x in SEGS2 if x[0] <= i][-1]; return min(s_[1] + i - s_[0], 2348)
 cap = cv2.VideoCapture(S + '/clip/src.mp4'); last = -10
 for i in (ONLY or range(N)):
-    f = src(i)
+    f = src2(i)
     if f != last + 1: cap.set(cv2.CAP_PROP_POS_FRAMES, f)
     ok, im = cap.read(); last = f
+    if XF0 <= i < XF0 + XFN:                          # soft 6-frame mix from the wide walking shot into the low-angle one
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 314 + i - 284); im0 = cap.read()[1]; w_ = (i - XF0 + 1) / (XFN + 1.0); im = cv2.addWeighted(im, w_, im0, 1 - w_, 0); last = -10
     t = i / FPS; fr = layout(im, i, t, 1 - ease_io(lin(t, T_END - 0.35, T_END)))
     if t >= T_END: fr = end_card(fr, t - T_END)
     cv2.imwrite(f"{OUT}/{i + 1:04d}.jpg", fr, [cv2.IMWRITE_JPEG_QUALITY, 96])
