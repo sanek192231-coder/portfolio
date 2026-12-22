@@ -2,8 +2,8 @@
 import cv2, numpy as np, math, sys, os
 from PIL import Image, ImageDraw, ImageFont
 S = '/tmp/claude-0/s/921603813878/scratchpad'; sys.path.insert(0, S + '/tools')
-from plan20 import SEGS, src, N
-W = H = 1080; FPS = 30; T_END = 17.5
+from plan20 import SEGS, src, N, T_END
+W = H = 1080; FPS = 30
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 ONLY = [int(x) for x in sys.argv[2].split(',')] if len(sys.argv) > 2 else None
 FONT = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
