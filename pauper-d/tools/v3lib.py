@@ -49,8 +49,8 @@ def head(f):
     return float((w * [_hd[k][0] for k in ks]).sum()), float((w * [_hd[k][1] for k in ks]).sum())
 import json
 _K = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))
-def sticker_tex(im, f, border=True):
-    m = MATTE[f][RY0:, RX0:RX1]; h, w = m.shape
+def sticker_tex(im, f, border=True, matte=None):
+    m = (MATTE[f] if matte is None else matte)[RY0:, RX0:RX1]; h, w = m.shape
     mp = np.zeros((h + 2 * PADS, w + 2 * PADS), np.uint8); mp[PADS:PADS + h, PADS:PADS + w] = m; mp[PADS + h:, PADS:PADS + w] = m[-1:]
     col = np.zeros((h + 2 * PADS, w + 2 * PADS, 3), np.uint8); col[PADS:PADS + h, PADS:PADS + w] = im[RY0:, RX0:RX1]
     mf = (mp.astype(np.float32) / 255)[..., None]; mf[PADS + h:] = 0
@@ -103,9 +103,20 @@ def mouth_src(i):
     if i <= 369: return i + 1979                                              # "Them never could a die", second time
     return 2348 if i <= 372 else 2306
 _MOUTH = None
+# ---- the lip-synced avatar clip (hgtex/, made by hgprep.py): used for the cut-out when present, LIP=own switches back to the footage-based one
+HG = os.environ.get('LIP', 'hg') == 'hg' and os.path.isdir(S + '/hgtex'); _HGA = 0; _HGC = {}
+def hg_tex(a):
+    if a not in _HGC:
+        if len(_HGC) > 3: _HGC.clear()
+        _HGC[a] = cv2.imread(f'{S}/hgtex/{a:04d}.png', cv2.IMREAD_UNCHANGED)
+    return _HGC[a]
+def _reg(j):
+    k = HS[SRC(j)]; tj, xj = head(SRC(j)); tr, xr = head(SRC(POP1 - 1)); ox, oy = RX0 - PADS, RY0 - PADS; return k, (xj - ox) - (xr - ox) / k, (tj - oy) - (tr - oy) / k
 _STK = {}
 def sticker(j, border=True):
     j = int(clamp(j, POP0, POP1 - 1)); key = (j, border, _MOUTH)
+    if HG:                                                         # the avatar, shrunk and placed onto him as he stands in clip frame j
+        tex = hg_tex(_HGA); k, c0, r0 = _reg(j); return cv2.warpAffine(tex, np.float32([[1 / k, 0, c0], [0, 1 / k, r0]]), (tex.shape[1], tex.shape[0]), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
     if key not in _STK:
         if len(_STK) > 3: _STK.clear()
         _STK[key] = sticker_tex(with_mouth(clip(j), SRC(j), _MOUTH), SRC(j), border)
@@ -120,19 +131,19 @@ HS = {int(k): v for k, v in json.load(open(S + '/mat/headscale.json')).items()}
 _NS = {}
 def norm_sticker(j):
     """live cut-out with the clip's own zoom-in taken out, so his size and place stay the same on every frame"""
+    if HG: return hg_tex(_HGA)
     j = int(clamp(j, POP0, POP1 - 1)); key = (j, _MOUTH)
     if key not in _NS:
         if len(_NS) > 3: _NS.clear()
-        tex = sticker(j); k = HS[SRC(j)]; tj, xj = head(SRC(j)); tr, xr = head(SRC(POP1 - 1)); ox, oy = RX0 - PADS, RY0 - PADS
-        c0 = (xj - ox) - (xr - ox) / k; r0 = (tj - oy) - (tr - oy) / k
+        tex = sticker(j); k, c0, r0 = _reg(j)
         _NS[key] = cv2.warpAffine(tex, np.float32([[k, 0, -c0 * k], [0, k, -r0 * k]]), (tex.shape[1], tex.shape[0]), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
     return _NS[key]
 L2A = 273                                                      # his line "Them a keep on go strong" plays a second time from here
 def jlive(i):
     """mic-shot frame the cut-out shows at video frame i, so that he never stops singing:
     exact lip sync where his own line plays (47-106 and 273-331), a seamless back-and-forth of the same footage elsewhere"""
-    global _MOUTH
-    _MOUTH = mouth_src(i); return _jlive(i)
+    global _MOUTH, _HGA
+    _MOUTH = mouth_src(i); _HGA = min(int(round(i * 25 / 30.0)), 371); return _jlive(i)
 def _jlive(i):
     e = POP1 - 1; t0 = e + (e - POP0); a = (L2A - t0) // 2
     if i <= e: return max(i, POP0)

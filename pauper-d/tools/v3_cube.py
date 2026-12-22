@@ -58,7 +58,7 @@ def rest(pb, drop=0.0, g=1.0):
 def render(i):
     t = i / FPS; pb = pulse(i); X = 80 * math.sin(2 * math.pi * t / 9.0 + 0.4) * ease_io(lin(i, 0, 30)) * (1 - 0.7 * ease_io(lin(i, END0 - 20, END0 + 8)))
     p = sum(ease_io(lin(i, c, c + ROT)) for c in CUTS); turn = math.sin(math.pi * (p % 1.0))
-    g = 1 - ease_io(lin(i, END0, END0 + ROT)); OFF = OFF0 * g                # the three-quarter view from below; it eases back to a head-on view for the end card
+    g = 1.0; OFF = OFF0                                            # the three-quarter view from below, kept to the very end
     s = Scene(BG, C=(X + CAMX * g, CAMY * g, 0), yaw=-math.degrees(math.atan2(X, ZFRONT)) * 0.9, zoom=(1.0 + 0.006 * pb) * (1 - 0.05 * turn) * (1 - ZOUT * g)); s.ox = s.f * CAMX * g / ZFRONT - 8 * g; s.oy = s.f * CAMY * g / ZFRONT
     for f in range(4):                                             # the cables the cube hangs on
         a = D(45 + 90 * f - 90 * p + OFF); pt = np.array([[A * 1.34 * math.sin(a), YC - HF / 2, ZC - A * 1.34 * math.cos(a)], [A * 1.34 * math.sin(a), YC - HF / 2 - 4000, ZC - A * 1.34 * math.cos(a)]]); q, _ = s.proj(pt)
@@ -82,7 +82,7 @@ def render(i):
             s.quad(sticker(j), [qa * (1 - w) + qb * w for qa, qb in zip(QA, rest(pb, 0.0, g))], shadow=0.42, layer=1, soff=(30, 34))
         else: s.quad(norm_sticker(j), rest(pb, 1500.0 * ease_in(lin(i, END0, END0 + 13)), g), shadow=0.42, layer=1, soff=(30, 34))
     if i >= END0 + 8:                                              # the end-card banner unrolls under the cube
-        te = t - T_END; u = ease_out(lin(i, END0 + 8, END0 + 24)); rows = max(int(BH * u), 2); bw = 1560.0; k = bw / BW; y0 = YC + HF / 2 + 34; z = ZFRONT - 40
-        s.quad(banner(te)[:rows], [(-bw / 2, y0, z), (bw / 2, y0, z), (bw / 2, y0 + rows * k, z), (-bw / 2, y0 + rows * k, z)], shadow=0.4, layer=2, soff=(24, 30))
+        te = t - T_END; u = ease_out(lin(i, END0 + 8, END0 + 24)); rows = max(int(BH * u), 2); kt = 1406.0 / BW; fn = onplane(corners((round(p) - p) * 90.0 + OFF), FWt, FHt)      # it hangs from the front side, in its plane
+        s.quad(banner(te)[:rows], [fn(47, FHt + 30, 8), fn(1453, FHt + 30, 8), fn(1453, FHt + 30 + rows * kt, 8), fn(47, FHt + 30 + rows * kt, 8)], shadow=0.4, layer=2, soff=(24, 30))
     return s.render()
 if __name__ == '__main__': run(render)
