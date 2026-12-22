@@ -15,7 +15,9 @@ def _spec(nb=36):
     db = 20 * np.log10(out + 1e-6); lo = np.percentile(db, 15, 0); hi = np.percentile(db, 98, 0); e = np.clip((db - lo) / (hi - lo + 1e-6), 0, 1) ** 1.6
     for i in range(1, N): e[i] = np.maximum(e[i], e[i - 1] * 0.80)                         # fast attack, soft release
     p = np.pad(e, ((0, 0), (1, 1)), mode='edge'); return (p[:, :-2] + 2 * p[:, 1:-1] + p[:, 2:]) / 4
-SPEC = _spec(); LEV = float(np.percentile(np.abs(np.convolve(raw, np.ones(40) / 40, 'same')), 99.7)) * 0.9
+SPEC = _spec(); ENV = SPEC[:, :10].mean(1)
+for _i in range(1, N): ENV[_i] = 0.7 * ENV[_i - 1] + 0.3 * ENV[_i]
+LEV = float(np.percentile(np.abs(np.convolve(raw, np.ones(40) / 40, 'same')), 99.7)) * 0.9
 _lg = np.asarray(LOGO_IM.resize((1500, 1500)), np.float32); REG = [tuple(int(v) for v in np.median(_lg[a:b, 650:850].reshape(-1, 3), 0)) for a, b in ((1290, 1330), (1375, 1410), (1455, 1480))]   # red, yellow, green of the logo (RGB)
 CUTS = [47, 107, 225, 332, END0]
 def glitch(pic, i):
@@ -33,9 +35,9 @@ def glitch(pic, i):
 def wave(i, style, width, amp, col=CREAM_):
     k = 2; pad = 12; Wd = (width + 2 * pad) * k; Hd = (2 * amp + 2 * pad) * k; L = Image.new('RGBA', (Wd, Hd), col + (0,)); d = ImageDraw.Draw(L); cy = Hd / 2; i = min(max(i, 0), N - 1)
     if style == 'line':                                   # oscilloscope: the actual sound wave around this frame
-        for off, a, wd, cc in ((-690, 210, 3, REG[0]), (-460, 210, 3, REG[1]), (-230, 210, 3, REG[2]), (0, 255, 5, col)):
-            c0 = max(1200, int((i + 0.5) / FPS * SR) + off); seg = np.convolve(raw[c0 - 1100:c0 + 1100], np.ones(40) / 40, 'same'); n = 160; idx = np.linspace(100, len(seg) - 101, n).astype(int)
-            y = np.clip(seg[idx] / LEV, -1, 1) * np.hanning(n) ** 0.7; d.line([((pad + width * q / (n - 1)) * k, cy - y[q] * amp * k) for q in range(n)], fill=tuple(cc) + (a,), width=wd * k, joint='curve')
+        A = 0.22 + 0.55 * ENV[i]; n = 160; x = np.linspace(0, 1, n); hn = np.hanning(n) ** 0.8                  # a calm flowing line that swells with the bass, not a jumping oscilloscope
+        for ph, a, wd, cc in ((0.9, 200, 3, REG[0]), (0.6, 200, 3, REG[1]), (0.3, 200, 3, REG[2]), (0.0, 255, 5, col)):
+            y = A * hn * (0.6 * np.sin(2 * np.pi * 2.6 * x - 0.14 * i + ph) + 0.4 * np.sin(2 * np.pi * 4.3 * x + 0.09 * i + 1.7 * ph)); d.line([((pad + width * x[q]) * k, cy - y[q] * amp * k) for q in range(n)], fill=tuple(cc) + (a,), width=wd * k, joint='curve')
     else:
         e = SPEC[i]; arr = np.concatenate([e[::-1], e[1:]]); n = len(arr); tp = 0.25 + 0.75 * np.hanning(n + 2)[1:-1] ** 0.8; pitch = width / n; bw = max(3.0, pitch * 0.5)
         for q in range(n):
@@ -53,7 +55,7 @@ def sm(t): return t * t * (3 - 2 * t)
 _E = {}
 def end_card11(i, style):
     if 'b' not in _E:
-        bg = cv2.GaussianBlur(cv2.resize(clipc(350), (3413, 1920))[:, 1166:2246], (0, 0), 38).astype(np.float32) * 0.42 + np.array((14, 12, 30), np.float32)
+        bg = cv2.GaussianBlur(cv2.resize(clipc(350), (3413, 1920))[:, 1166:2246], (0, 0), 38).astype(np.float32); bg = np.repeat(bg.mean(2, keepdims=True), 3, 2) * 0.34 + 10          # black-and-white backdrop: the cover and the button carry the colour
         c = rgb(np.clip(bg, 0, 255).astype(np.uint8)); cov = COVER.resize((760, 760), Image.LANCZOS); mk = Image.new('L', (760, 760), 0); ImageDraw.Draw(mk).rounded_rectangle((0, 0, 759, 759), 44, fill=255)
         sh = Image.new('L', (1080, 1920), 0); ImageDraw.Draw(sh).rounded_rectangle((150, 330, 930, 1110), 60, fill=150); c.paste(Image.new('RGB', (1080, 1920), (0, 0, 0)), (0, 0), sh.filter(ImageFilter.GaussianBlur(30))); c.paste(cov, (160, 300), mk)
         d = ImageDraw.Draw(c); d.text((540, 1146), 'PAUPER D', font=INTER('Bold', 44), fill=GOLD, anchor='mm'); d.text((540, 1242), 'RED GOLD RISE', font=ANTON(124), fill=CREAM_, anchor='mm')

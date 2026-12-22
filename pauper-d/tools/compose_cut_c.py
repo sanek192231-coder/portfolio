@@ -93,11 +93,11 @@ def layout(im, i=0, t=0.0, vis=1.0):
             else: bg[H - hh:H] = src_c[:hh] * src_a[:hh] + bg[H - hh:H] * (1 - src_a[:hh])
         if e > 0.98:                             # tiny "now playing" bars next to the song title
             for j in range(4):
-                h_ = 10 + 26 * abs(math.sin(t * (5.1 + 1.3 * j) + j * 1.7)); x_ = 46 + j * 13; cv2.rectangle(bg, (x_, int(H - 74 + 18 - h_)), (x_ + 7, int(H - 74 + 18)), (255, 255, 255), -1)
+                h_ = 14 + 16 * (0.5 + 0.5 * math.sin(t * (2.6 + 0.5 * j) + j * 1.7)); x_ = 46 + j * 13; cv2.rectangle(bg, (x_, int(H - 74 + 18 - h_)), (x_ + 7, int(H - 74 + 18)), (255, 255, 255), -1)
     return np.clip(bg, 0, 255).astype(np.uint8)
 def end_card(fr, te):
     k = ease_io(lin(te, 0.0, 0.6))
-    bg = cv2.GaussianBlur(fr, (0, 0), 1 + 14 * k); bg = (bg.astype(np.float32) * (1 - 0.5 * k)).astype(np.uint8)
+    bg = cv2.GaussianBlur(fr, (0, 0), 1 + 14 * k).astype(np.float32); bg = bg * (1 - k) + bg.mean(2, keepdims=True) * k; bg = (bg * (1 - 0.6 * k)).astype(np.uint8)   # the backdrop goes black and white under the end card
     p = ease_out(lin(te, 0.05, 0.85)); a = ease_out(lin(te, 0.0, 0.3))
     size = lerp(240, EC["cov"], p); cy = lerp(H / 2, EC["cov_y"], p)
     rx = 0.04 * math.sin(te * 1.4) * p + 0.18 * math.sin(p * math.pi)
