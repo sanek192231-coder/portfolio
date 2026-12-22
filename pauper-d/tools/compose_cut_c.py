@@ -69,12 +69,23 @@ def band_art():
     # no solid black any more: the bars are the black-and-white blurred picture itself
     for j, c in enumerate(STR):                # three hair-thin stripes on the inner edge of each bar
         d.rectangle((0, (BAND - 12 + 4 * j) * k, W * k, (BAND - 8 + 4 * j) * k - 1), fill=c + (255,)); d.rectangle((0, (H - 12 + 4 * j) * k, W * k, (H - 12 + 4 * j + 4) * k - 1), fill=c + (255,))   # bottom stripes sit under the black bar
-    D = 40 * k; cx, cy = (44 + 20) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
-    lh, lw = LION.shape; sc = 0.80 * D / math.hypot(lw, lh); li = Image.fromarray(LION).resize((int(lw * sc), int(lh * sc)), Image.LANCZOS)
-    im.paste(Image.merge('RGB', [li] * 3), (cx - li.width // 2, cy - li.height // 2 + 1 * k), Image.eval(li, lambda v: 255 - v))
+    D = 48 * k; cx, cy = (44 + 24) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
+    lh, lw = LION.shape; py_, px_ = np.where(LION < 128); (mx, my), mr = cv2.minEnclosingCircle(np.stack([px_, py_], 1).astype(np.float32))   # the lion is centred by the circle that encloses its ink, and fills the disc
+    sc = 0.86 * (D / 2) / mr; li = Image.fromarray(LION).resize((int(round(lw * sc)), int(round(lh * sc))), Image.LANCZOS)
+    im.paste(Image.merge('RGB', [li] * 3), (int(round(cx - mx * sc)), int(round(cy - my * sc))), Image.eval(li, lambda v: 255 - v))
     d.text((cx + D // 2 + 14 * k, cy), 'PAUPER D', font=font('ExtraBold', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
     by = (H - 12 - (BAND - 12) // 2) * k; d.text((110 * k, by), 'Red Gold Rise', font=font('Regular', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
+    # right side, to balance the logo and the title: a small light-grey call to action with a down arrow
+    f_ = font('Medium', 24 * k); x_ = (W - 44 - 30) * k
+    for ch in reversed('LISTEN ON SPOTIFY'):
+        x_ -= d.textlength(ch, font=f_) + 3 * k; d.text((x_, cy), ch, font=f_, fill=GREY + (255,), anchor='lm')
+    ax = (W - 44 - 9) * k; d.line((ax, cy - 11 * k, ax, cy + 10 * k), fill=GREY + (255,), width=3 * k); d.line((ax - 8 * k, cy + 2 * k, ax, cy + 10 * k, ax + 8 * k, cy + 2 * k), fill=GREY + (255,), width=3 * k, joint='curve')
     return np.asarray(im.resize((W, H), Image.LANCZOS), np.float32)
+GREY = (176, 176, 176); TIMES = {}
+def time_tag(sec):                              # small elapsed-time label for the progress line in the bottom bar
+    if sec not in TIMES:
+        im = Image.new('L', (160, 40), 0); ImageDraw.Draw(im).text((156, 20), '0:%02d' % sec, font=font('Medium', 24), fill=255, anchor='rm'); TIMES[sec] = np.asarray(im, np.float32)[..., None] / 255
+    return TIMES[sec]
 BART = band_art(); RMW = round_mask(WW, WH, 1).astype(np.float32)[..., None] / 255
 sh = np.zeros((H, W), np.float32); sh[WY + 10:WY + WH + 26, WX:WX + WW] = 1; sh = cv2.GaussianBlur(sh, (0, 0), 24); SHADE = (1 - 0.6 * sh)[..., None]
 rng = np.random.default_rng(7); GR = [cv2.GaussianBlur(rng.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 0.7) for _ in range(6)]; GR = [g / g.std() for g in GR]
@@ -95,6 +106,9 @@ def layout(im, i=0, t=0.0, vis=1.0):
         if e > 0.98:                             # tiny "now playing" bars next to the song title
             for j in range(4):
                 h_ = 14 + 16 * (0.5 + 0.5 * math.sin(t * (2.6 + 0.5 * j) + j * 1.7)); x_ = 46 + j * 13; cv2.rectangle(bg, (x_, int(H - 86 + 18 - h_)), (x_ + 7, int(H - 86 + 18)), (255, 255, 255), -1)
+            py_ = H - 12 - (BAND - 12) // 2; xa, xb = W - 44 - 150, W - 44; pr = min(i / (T_END * 30.0), 1.0)          # thin progress line with the elapsed time, bottom right
+            cv2.rectangle(bg, (xa, py_ - 1), (xb, py_ + 1), (96, 96, 96), -1); cv2.rectangle(bg, (xa, py_ - 1), (int(xa + 150 * pr), py_ + 1), (235, 235, 235), -1); cv2.circle(bg, (int(xa + 150 * pr), py_), 5, (235, 235, 235), -1, cv2.LINE_AA)
+            tg = time_tag(int(i / 30)); r_ = bg[py_ - 20:py_ + 20, xa - 176:xa - 16]; r_[:] = r_ * (1 - tg) + GREY[0] * tg
     return np.clip(bg, 0, 255).astype(np.uint8)
 def end_card(fr, te):
     k = ease_io(lin(te, 0.0, 0.6))
