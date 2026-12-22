@@ -48,7 +48,7 @@ def wave(i, style, width, amp, col=CREAM_):
     else:
         e = SPEC[i]; arr = np.concatenate([e[::-1], e[1:]]); n = len(arr); tp = 0.25 + 0.75 * np.hanning(n + 2)[1:-1] ** 0.8; pitch = width / n; bw = max(3.0, pitch * 0.5)
         for q in range(n):
-            hh = 2.5 + amp * arr[q] * tp[q]; x = (pad + q * pitch + (pitch - bw) / 2) * k                                   # white bars: everything around the clip is black and white
+            hh = 2.5 + amp * arr[q] * tp[q]; x = (pad + q * pitch + (pitch - bw) / 2) * k; col = REG[min(2, q * 3 // n)]     # the wave runs red - yellow - green
             if style == 'mirror': d.rounded_rectangle((x, cy - hh * k, x + bw * k, cy + hh * k), bw * k / 2, fill=col + (255,))
             else:                                         # bars up from a baseline with a faint reflection
                 b0 = cy + amp * 0.42 * k; h1 = (3 + 1.35 * amp * arr[q] * tp[q]) * k; d.rounded_rectangle((x, b0 - h1, x + bw * k, b0), bw * k / 2, fill=col + (255,)); d.rounded_rectangle((x, b0 + 4 * k, x + bw * k, b0 + 4 * k + max(bw * k, 0.32 * h1)), bw * k / 2, fill=col + (60,))
@@ -104,7 +104,7 @@ def card(i):
         f = Image.new('RGBA', (2160, 3840), CREAM_ + (0,)); ImageDraw.Draw(f).rounded_rectangle((60, 280, 2100, 3360), 76, outline=CREAM_ + (150,), width=5); f = f.resize((1080, 1920), Image.LANCZOS)
         gl = f.filter(ImageFilter.GaussianBlur(9)); _C['fr'] = Image.alpha_composite(gl, f)
         h = Image.new('RGBA', (1080, 1920), CREAM_ + (0,)); ImageDraw.Draw(h).text((540, 290), 'OUT NOW', font=ANTON(84), fill=CREAM_ + (255,), anchor='mm'); _C['hd'] = h
-        t_ = Image.new('RGBA', (1080, 1920), CREAM_ + (0,)); d = ImageDraw.Draw(t_); d.text((540, 1112), 'RED GOLD RISE', font=ANTON(100), fill=CREAM_ + (255,), anchor='mm'); d.text((540, 1194), 'PAUPER D', font=INTER('Bold', 40), fill=(190, 190, 190, 255), anchor='mm'); _C['ti'] = t_
+        t_ = Image.new('RGBA', (1080, 1920), CREAM_ + (0,)); d = ImageDraw.Draw(t_); d.text((540, 1112), 'RED GOLD RISE', font=ANTON(100), fill=CREAM_ + (255,), anchor='mm'); d.text((540, 1194), 'PAUPER D', font=INTER('Bold', 40), fill=tuple(GOLD) + (255,), anchor='mm'); _C['ti'] = t_
         rng = np.random.default_rng(3); _C['gr'] = [cv2.GaussianBlur(rng.normal(0, 1, (1920, 1080)).astype(np.float32), (0, 0), 0.7) for _ in range(4)]; _C['gr'] = [g / g.std() for g in _C['gr']]
     j = min(i, END0 + 12); fr = clipc(j); s = cv2.resize(fr, (683, 480), interpolation=cv2.INTER_AREA)[:, 206:476]; s = cv2.GaussianBlur(s, (0, 0), 20); bg = cv2.resize(s, (1080, 1920), interpolation=cv2.INTER_CUBIC).astype(np.float32)
     g = bg.mean(2, keepdims=True); bg = np.repeat(g, 3, 2) * 0.46 + 15 + _C['gr'][(i // 2) % 4][..., None] * 7          # black-and-white backdrop
