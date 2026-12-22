@@ -82,7 +82,7 @@ def layout(im, i=0, t=0.0, vis=1.0):
     bg = cv2.resize(im[:, 420:1500], (W // 4, H // 4), interpolation=cv2.INTER_AREA)
     bg = cv2.GaussianBlur(bg, (0, 0), 9); z = 1.18; M = np.float32([[4 * z, 0, -W * (z - 1) / 2], [0, 4 * z, -H * (z - 1) / 2]])
     bg = cv2.warpAffine(bg, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32) * 0.55
-    bg = np.clip(bg + GR[(i // 2) % 6][..., None] * 26 * vis, 0, 255) * SHADE                       # heavy film grain, on the background only
+    bg = np.clip(bg + GR[(i // 2) % 6][..., None] * 8 * vis, 0, 255) * SHADE                       # heavy film grain, on the background only
     win = cv2.resize(im[:, 192:1728], (WW, WH), interpolation=cv2.INTER_AREA).astype(np.float32); bg[WY:WY + WH, WX:WX + WW] = win * RMW + bg[WY:WY + WH, WX:WX + WW] * (1 - RMW)
     if vis > 0:                                 # bars slide in over the first half second, and leave before the end card
         e = ease_out(lin(t, 0.0, 0.5)) * vis; dy = int(round((1 - e) * (BAND + 14))); a = BART[..., 3:4] / 255
