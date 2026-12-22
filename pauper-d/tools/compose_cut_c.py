@@ -2,7 +2,9 @@
 import cv2, numpy as np, math, sys, os
 from PIL import Image, ImageDraw, ImageFont
 S = '/tmp/claude-0/s/921603813878/scratchpad'; sys.path.insert(0, S + '/tools')
-from plan20 import SEGS, src, N, T_END
+P15 = os.environ.get('PLAN') == '15'                 # PLAN=15: the same cut and music as the two vertical videos (16 s), in this square layout
+if P15: from plan15 import SEGS, src, N, T_END
+else: from plan20 import SEGS, src, N, T_END
 W = H = 1080; FPS = 30
 OUT = sys.argv[1]; os.makedirs(OUT, exist_ok=True)
 ONLY = [int(x) for x in sys.argv[2].split(',')] if len(sys.argv) > 2 else None
@@ -35,7 +37,7 @@ EC = dict(cov=440, cov_y=298, t1=552, t2=620, wave=708, pill=800, arrow=868)
 # the end card matches the two vertical videos: small gold artist name, the title in Anton caps, a calm sound line, green button, arrow
 ANTON = lambda sz: ImageFont.truetype(S + '/fonts2/Anton-Regular.ttf', sz); CREAM = (240, 231, 210); GOLD = (232, 180, 60); GREEN = (30, 215, 96)
 def _env():
-    raw = np.frombuffer(open(S + '/viz/a20.raw', 'rb').read(), np.int16).astype(np.float32) / 32768; win = 2048; hann = np.hanning(win); fq = np.fft.rfftfreq(win, 1 / 22050.0); sel = (fq >= 55) & (fq < 420); e = np.zeros(N, np.float32)
+    raw = np.frombuffer(open(S + ('/viz/a.raw' if P15 else '/viz/a20.raw'), 'rb').read(), np.int16).astype(np.float32) / 32768; win = 2048; hann = np.hanning(win); fq = np.fft.rfftfreq(win, 1 / 22050.0); sel = (fq >= 55) & (fq < 420); e = np.zeros(N, np.float32)
     for i in range(N):
         c = int((i + 0.5) / FPS * 22050); seg = raw[max(0, c - win // 2):c + win // 2]; seg = np.pad(seg, (0, win - len(seg))); e[i] = np.sqrt((np.abs(np.fft.rfft(seg * hann))[sel] ** 2).mean())
     db = 20 * np.log10(e + 1e-6); lo, hi = np.percentile(db, 15), np.percentile(db, 98); e = np.clip((db - lo) / (hi - lo + 1e-6), 0, 1) ** 1.6
@@ -143,8 +145,10 @@ def end_card(fr, te):
 
 # 12 s fix: the source shot of the fans dissolves into a repeat of itself; from the caption change (frame 339) the picture goes to the
 # low-angle shot of the same walk-up from the first chorus (src 144, same lyric phase), so it reads as one move towards the stadium.
-SEGS2 = SEGS[:3] + [[339, 144]] + SEGS[3:]; XF0, XFN = 339, 0
+# the ending runs like the two vertical videos: low-angle walk-up -> the Golden Gate ride on "THEM SUPPORT THE FRANCHISE" (i=381, src 1086, same lyric phase) -> Pauper D at the stadium (i=429)
+SEGS2 = SEGS[:3] + [[339, 144], [381, 1086], [429, 2259]]; XF0, XFN = 339, 0
 def src2(i):
+    if P15: return src(i)
     s_ = [x for x in SEGS2 if x[0] <= i][-1]; return min(s_[1] + i - s_[0], 2348)
 cap = cv2.VideoCapture(S + '/clip/src.mp4'); last = -10
 for i in (ONLY or range(N)):
