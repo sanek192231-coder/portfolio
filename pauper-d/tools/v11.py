@@ -16,16 +16,30 @@ def _spec(nb=36):
     for i in range(1, N): e[i] = np.maximum(e[i], e[i - 1] * 0.80)                         # fast attack, soft release
     p = np.pad(e, ((0, 0), (1, 1)), mode='edge'); return (p[:, :-2] + 2 * p[:, 1:-1] + p[:, 2:]) / 4
 SPEC = _spec(); LEV = float(np.percentile(np.abs(np.convolve(raw, np.ones(40) / 40, 'same')), 99.7)) * 0.9
+_lg = np.asarray(LOGO_IM.resize((1500, 1500)), np.float32); REG = [tuple(int(v) for v in np.median(_lg[a:b, 650:850].reshape(-1, 3), 0)) for a, b in ((1290, 1330), (1375, 1410), (1455, 1480))]   # red, yellow, green of the logo (RGB)
+CUTS = [47, 107, 225, 332, END0]
+def glitch(pic, i):
+    """TV-style glitch on a shot change: torn rows, colour split, bursts of static and of the three reggae colours"""
+    c = min(CUTS, key=lambda c: abs(i - c)); s = 1 - abs(i - c) / 4.0
+    if s <= 0: return pic
+    rng = np.random.default_rng(i * 131 + 7); h, w = pic.shape[:2]; o = pic.copy(); o[..., 2] = np.roll(pic[..., 2], int(14 * s), 1); o[..., 0] = np.roll(pic[..., 0], -int(14 * s), 1); y = 0
+    while y < h:
+        bh = int(rng.integers(h // 22, h // 6)); r = rng.random(); sl = slice(y, min(h, y + bh)); y += bh
+        if r < 0.55: o[sl] = np.roll(o[sl], int(rng.normal(0, 0.10 * w * s)), 1)
+        elif r < 0.55 + 0.20 * s: o[sl] = o[sl] * 0.35 + np.float32(REG[int(rng.integers(0, 3))][::-1]) * 0.65
+        elif r < 0.55 + 0.32 * s: o[sl] = o[sl] * 0.4 + rng.integers(0, 255, (sl.stop - sl.start, w, 1)) * 0.6
+    if s > 0.7: o = np.roll(o, int(rng.normal(0, 0.06 * h)), 0)
+    return o * (1 + 0.12 * s * rng.normal())
 def wave(i, style, width, amp, col=CREAM_):
     k = 2; pad = 12; Wd = (width + 2 * pad) * k; Hd = (2 * amp + 2 * pad) * k; L = Image.new('RGBA', (Wd, Hd), col + (0,)); d = ImageDraw.Draw(L); cy = Hd / 2; i = min(max(i, 0), N - 1)
     if style == 'line':                                   # oscilloscope: the actual sound wave around this frame
-        for off, a, wd, cc in ((-420, 110, 3, GOLD), (0, 255, 5, col)):
+        for off, a, wd, cc in ((-690, 210, 3, REG[0]), (-460, 210, 3, REG[1]), (-230, 210, 3, REG[2]), (0, 255, 5, col)):
             c0 = max(1200, int((i + 0.5) / FPS * SR) + off); seg = np.convolve(raw[c0 - 1100:c0 + 1100], np.ones(40) / 40, 'same'); n = 160; idx = np.linspace(100, len(seg) - 101, n).astype(int)
             y = np.clip(seg[idx] / LEV, -1, 1) * np.hanning(n) ** 0.7; d.line([((pad + width * q / (n - 1)) * k, cy - y[q] * amp * k) for q in range(n)], fill=tuple(cc) + (a,), width=wd * k, joint='curve')
     else:
         e = SPEC[i]; arr = np.concatenate([e[::-1], e[1:]]); n = len(arr); tp = 0.25 + 0.75 * np.hanning(n + 2)[1:-1] ** 0.8; pitch = width / n; bw = max(3.0, pitch * 0.5)
         for q in range(n):
-            hh = 2.5 + amp * arr[q] * tp[q]; x = (pad + q * pitch + (pitch - bw) / 2) * k
+            hh = 2.5 + amp * arr[q] * tp[q]; x = (pad + q * pitch + (pitch - bw) / 2) * k; col = REG[min(2, q * 3 // n)]     # the wave runs red - yellow - green
             if style == 'mirror': d.rounded_rectangle((x, cy - hh * k, x + bw * k, cy + hh * k), bw * k / 2, fill=col + (255,))
             else:                                         # bars up from a baseline with a faint reflection
                 b0 = cy + amp * 0.42 * k; h1 = (3 + 1.35 * amp * arr[q] * tp[q]) * k; d.rounded_rectangle((x, b0 - h1, x + bw * k, b0), bw * k / 2, fill=col + (255,)); d.rounded_rectangle((x, b0 + 4 * k, x + bw * k, b0 + 4 * k + max(bw * k, 0.32 * h1)), bw * k / 2, fill=col + (60,))
@@ -46,7 +60,7 @@ def end_card11(i, style):
         d.rounded_rectangle((180, 1452, 900, 1592), 70, fill=GREEN); d.text((540, 1522), 'Listen on Spotify', font=INTER('Bold', 62), fill=(10, 10, 10), anchor='mm'); _E['b'] = c
     c = _E['b'].copy(); L = wave(i, style, 800, 52); put(c, L, 540 - L.width / 2, 1378 - L.height / 2); d = ImageDraw.Draw(c); b = 10 * math.sin(i * 0.35)
     d.line([(540, 1630 + b), (540, 1700 + b)], fill=CREAM_, width=16); d.polygon([(492, 1690 + b), (588, 1690 + b), (540, 1760 + b)], fill=CREAM_); return cv2.cvtColor(np.array(c), cv2.COLOR_RGB2BGR)
-_T = {}
+_T = {}; PLATE_DY = int(os.environ.get('PLATE_DY', 34))
 def tv(i, mode, zoom=True):
     """the single TV: 'bw' = the room is black and white, 'dim' = the room is dark and muted and the screen lights it"""
     if mode not in _T:
@@ -54,10 +68,12 @@ def tv(i, mode, zoom=True):
         if mode == 'bw': b2 = np.clip((np.repeat(g, 3, 2) - 128) * 1.10 + 120, 0, 255)
         else:
             c0 = Q[0].mean(0); yy, xx = np.mgrid[0:1920, 0:1080]; lt = np.minimum(0.34 + 0.70 * np.exp(-((xx - c0[0]) ** 2 + (yy - c0[1]) ** 2) / (2 * 520.0 ** 2)), 1.0); b2 = (g * 0.72 + base * 0.28) * lt[..., None]
+        q = Q[0]; px = int((q[3][0] + q[2][0]) / 2); py = int(max(q[3][1], q[2][1])) + PLATE_DY                    # a tiny red-yellow-green plate on the cabinet under the screen
+        for n_, cc in enumerate(REG): b2[py:py + 14, px - 42 + 28 * n_:px - 14 + 28 * n_] = np.float32(cc[::-1]) * (0.95 if mode == 'bw' else 0.8)
         _T[mode] = (b2.astype(np.float32), m, Q)
     base, m, Q = _T[mode]; j = min(i, END0 + 12); fr = clip(j); lay = np.zeros((1920, 1080, 3), np.float32)
     for n, q in enumerate(Q):
-        wq = int(min(1200, max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[3])))); hq0 = max(np.linalg.norm(q[3] - q[0]), np.linalg.norm(q[2] - q[1])); pic = crt(screen_pic(fr, wq / hq0, wq).astype(np.float32)); hq = pic.shape[0]
+        wq = int(min(1200, max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[3])))); hq0 = max(np.linalg.norm(q[3] - q[0]), np.linalg.norm(q[2] - q[1])); pic = crt(glitch(screen_pic(fr, wq / hq0, wq).astype(np.float32), i)); hq = pic.shape[0]
         if i < 9: s = 1 - i / 9.0; pic = pic * (1 - s) + static(wq, hq, i * 7 + n) * s
         H = cv2.getPerspectiveTransform(np.float32([[0, 0], [wq, 0], [wq, hq], [0, hq]]), q); w = cv2.warpPerspective(pic, H, (1080, 1920), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         qm = cv2.fillConvexPoly(np.zeros((1920, 1080), np.uint8), np.int32(q), 255); qm = cv2.dilate(qm, np.ones((9, 9), np.uint8))[..., None] > 0; lay = np.where(qm, w, lay)
