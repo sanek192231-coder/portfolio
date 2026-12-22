@@ -59,7 +59,9 @@ def sticker_tex(im, f, border=True):
 _STK = {}
 def sticker(j, border=True):
     j = int(clamp(j, POP0, POP1 - 1))
-    if (j, border) not in _STK: _STK.clear(); _STK[(j, border)] = sticker_tex(clip(j), SRC(j), border)
+    if (j, border) not in _STK:
+        if len(_STK) > 3: _STK.clear()
+        _STK[(j, border)] = sticker_tex(clip(j), SRC(j), border)
     return _STK[(j, border)]
 STK_RECT = (RX0 - PADS, RY0 - PADS, RX1 + PADS, 1080 + PADS)       # the cut-out texture in frame coordinates
 def pop_rect(j, sc):
