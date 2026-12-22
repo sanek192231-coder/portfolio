@@ -155,7 +155,8 @@ def screen_sheen(fr, qf, t, strength=0.10):
 
 
 # ================================================================= REGGAE SCENES (generated stills, chroma-green screens)
-Q = json.load(open(f"{S}/scenes_r/quads2x.json"))
+SD = CFG.get("scene_dir", "scenes_r"); ST = CFG.get("stills", {})   # optional alternative environments per video
+Q = json.load(open(f"{S}/{SD}/quads2x.json"))
 def soft_grade(img):
     f = img.astype(np.float32) / 255
     lum = f.mean(axis=2, keepdims=True)
@@ -183,19 +184,20 @@ def despill(img, zone):
     return f.astype(np.uint8)
 
 def load_scene(name, size=None):
-    p = f"{S}/scenes_r/{name}_2x.png"
+    p = f"{S}/{SD}/{name}_2x.png"
     img = cv2.imread(p)
     if size: img = cv2.resize(img, size, interpolation=cv2.INTER_AREA)
     a, zone = key_alpha(img)
     img = despill(img, cv2.dilate(zone, np.ones((9, 9), np.uint8)))
     return soft_grade(img), a
 
-PHONE, A_PHONE = load_scene("phone3", (1728, 3096))
-BILL, A_BILL = load_scene("billboard")
-BUS, A_BUS = load_scene("busstop")
-VINYL, A_VINYL = load_scene("vinyl")
-Q_PHONE = np.float64(Q["phone3"]["quad"]); Q_BILL = np.float64(Q["billboard"]["quad"]); Q_BUS = np.float64(Q["busstop"]["quad"])
-V_C = np.float64(Q["vinyl"]["circle"][:2]); V_R = float(Q["vinyl"]["circle"][2])
+N_PHONE, N_BILL, N_BUS, N_VINYL = ST.get("phone", "phone3"), ST.get("bill", "billboard"), ST.get("bus", "busstop"), ST.get("vinyl", "vinyl")
+PHONE, A_PHONE = load_scene(N_PHONE, (1728, 3096))
+BILL, A_BILL = load_scene(N_BILL)
+BUS, A_BUS = load_scene(N_BUS)
+VINYL, A_VINYL = load_scene(N_VINYL)
+Q_PHONE = np.float64(Q[N_PHONE]["quad"]); Q_BILL = np.float64(Q[N_BILL]["quad"]); Q_BUS = np.float64(Q[N_BUS]["quad"])
+V_C = np.float64(Q[N_VINYL]["circle"][:2]); V_R = float(Q[N_VINYL]["circle"][2]) * CFG.get("disc_r", 1.0)
 BASE_S = W / 1728
 
 # ---- Pauper D symbolism: sleeves on the vinyl table (replace the generic reggae sleeves)
@@ -234,8 +236,9 @@ Q_SL1 = np.float64([_tr1 + np.array([-_v[1], _v[0]]) / _L * -_L * -1, _tr1, _br1
 _tl2, _tr2 = np.float64([0, 1149]) * 2, np.float64([437, 1313]) * 2
 _w = _tr2 - _tl2; _L2 = np.linalg.norm(_w); _d = np.array([-_w[1], _w[0]]) / _L2
 Q_SL2 = np.float64([_tl2, _tr2, _tr2 + _d * _L2, _tl2 + _d * _L2])
-VINYL = apply_print(VINYL, COVER, Q_SL1)
-VINYL = apply_print(VINYL, logo_sleeve(), Q_SL2)
+if N_VINYL == "vinyl":
+    VINYL = apply_print(VINYL, COVER, Q_SL1)
+    VINYL = apply_print(VINYL, logo_sleeve(), Q_SL2)
 
 # ---- screen layouts (use the whole screen: clip + Pauper D branding)
 def rasta(d, x0, y0, x1, y1, vertical=False):
@@ -324,19 +327,21 @@ def bill_content(n):
     c[:, CLIP_BX:CLIP_BX + CLIP_BW] = cv2.resize(crop_aspect(clip(n), CLIP_BW / BH, cy=540), (CLIP_BW, BH), interpolation=cv2.INTER_AREA)
     return screen_content(c, 0.04, (170, 196, 226), 0.36)
 
-UW, UH = 846, 900
+UW, UH = 846, CFG.get("bus_h", 900)
 CLIP_UH = 620; CLIP_UY = (UH - CLIP_UH) // 2      # slim bands top/bottom, clip as big as the lyrics allow
 def bus_static():
     im = flat_bg(UW, UH).convert("RGBA"); d = ImageDraw.Draw(im)
-    f = font("Black", 34); tw = tracked(ImageDraw.Draw(Image.new("RGBA", (10, 10))), (0, 0), "PAUPER D", f, CREAM, 0.20)
-    lgd = 84; gap = 18; x0 = UW / 2 - (lgd + gap + tw) / 2; yc = CLIP_UY / 2
+    k = (UH - CLIP_UH) / 2 / 140.0       # taller screens get proportionally bigger branding bands
+    kf = min(k, 1.9); kh = min(k, 2.3)
+    f = font("Black", int(34 * kh)); tw = tracked(ImageDraw.Draw(Image.new("RGBA", (10, 10))), (0, 0), "PAUPER D", f, CREAM, 0.20)
+    lgd = int(84 * kh); gap = int(18 * kh); x0 = UW / 2 - (lgd + gap + tw) / 2; yc = CLIP_UY / 2
     sh = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(sh).ellipse((x0 + 4, yc - lgd / 2 + 6, x0 + lgd + 4, yc + lgd / 2 + 6), fill=(0, 0, 0, 160))
     im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
     lg = circle_logo(lgd); im.alpha_composite(lg, (int(x0), int(yc - lgd / 2)))
     text3d(im, (x0 + lgd + gap + tw / 2, yc + 2), "PAUPER D", f, CREAM, 0.20, depth=3)
     yb = CLIP_UY + CLIP_UH
-    text3d(im, (UW / 2, yb + 52), "RED GOLD RISE", font("Black", 44), CREAM, 0.06, depth=4)
-    spotify_hint(im, UW / 2, yb + 106, fs=22, ic=28)
+    text3d(im, (UW / 2, yb + 52 * k), "RED GOLD RISE", font("Black", int(44 * kf)), CREAM, 0.06, depth=4)
+    spotify_hint(im, UW / 2, yb + 106 * k, fs=int(22 * kf), ic=int(28 * kf))
     return np.array(im.convert("RGB"))[..., ::-1].copy()
 BUS_BG = bus_static()
 def bus_content(n, t):
@@ -480,7 +485,7 @@ _sh, _sw = VINYL.shape[:2]
 yy, xx = np.mgrid[0:_sh, 0:_sw].astype(np.float32)
 RR = np.hypot(xx - V_C[0], yy - V_C[1]); TH = np.arctan2(yy - V_C[1], xx - V_C[0])
 GROOVE = (0.5 + 0.5 * np.sin(RR * 1.9)).astype(np.float32)
-DISC_A = np.clip((V_R - 3 - RR) / 3, 0, 1).astype(np.float32) * np.maximum(A_VINYL, (RR < 0.30 * V_R).astype(np.float32))
+DISC_A = np.clip((V_R - 3 - RR) / 3, 0, 1).astype(np.float32) * np.maximum(A_VINYL, (RR < CFG.get("label_hole", 0.30) * V_R).astype(np.float32))
 ARC = CFG.get("arc_subs", [])
 HIC = {"red": (236, 50, 44), "yellow": (250, 200, 40)}
 _glyph = {}
@@ -593,6 +598,7 @@ def end_card(fr, M, te):
 # CFG["scenes"]: list of [kind, t0, t1] ; kinds: phone_open, ig, bill, bus, vinyl, phone_end ; CFG["t_end"], CFG["t_like"]
 BASE = {"916": {"bill": (864, 1450, 1.03), "bus": (850, 1480, 1.18), "vinyl": (864, 1536, 1.0), "phone": (869, 1548, 1.0), "phone2": (869, 1545, 1.42)},
         "11":  {"bill": (880, 1000, 1.0), "bus": (840, 1260, 1.05), "vinyl": (790, 1493, 1.0), "phone": (869, 1600, 1.0), "phone2": (869, 1545, 1.25)}}[FMT]
+BASE.update({k_: tuple(v_) for k_, v_ in CFG.get("base", {}).items()})
 T_END = CFG["t_end"]; T_LIKE = CFG.get("t_like", -1)
 
 def scene_cam_x(t, t0, t1, rin=0.85, pin=0.33, first=False, last=False):
