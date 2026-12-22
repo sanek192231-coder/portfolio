@@ -69,14 +69,7 @@ def endtex(te):
 g = 1 - 0.25 * np.clip(np.sqrt(((np.mgrid[0:H, 0:W][1] - 540) / 900.0) ** 2 + ((np.mgrid[0:H, 0:W][0] - 900) / 1500.0) ** 2), 0, 1)[..., None]
 BG = noise((np.array((226, 204, 168), np.float32)[None, None] * g).astype(np.uint8), 2, 31)
 SH = STK_RECT[3] - STK_RECT[1]; SW = STK_RECT[2] - STK_RECT[0]
-L2A = 273; L2B = L2A + (POP1 - 2 - POP0); MOVE0 = POP1 - 15; LEAN = float(os.environ.get('LEAN', -8))
-import json
-HS = {int(k): v for k, v in json.load(open(S + '/mat/headscale.json')).items()}
-def norm_sticker(j):
-    """live cut-out with the clip's own zoom-in taken out, so his size and place match the still figure"""
-    tex = sticker(j); k = HS[SRC(j)]; tj, xj = head(SRC(j)); tr, xr = head(SRC(POP1 - 1)); ox, oy = RX0 - PADS, RY0 - PADS
-    c0 = (xj - ox) - (xr - ox) / k; r0 = (tj - oy) - (tr - oy) / k
-    return cv2.warpAffine(tex, np.float32([[k, 0, -c0 * k], [0, k, -r0 * k]]), (tex.shape[1], tex.shape[0]), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+MOVE0 = POP1 - 15; LEAN = float(os.environ.get('LEAN', -8))
 def render(i):
     t = i / FPS; pb = pulse(i); X = 110 * math.sin(2 * math.pi * t / 8.0 + 0.6) * ease_io(lin(i, 0, 30)) * (1 - 0.7 * ease_io(lin(i, END0 - 20, END0 + 8)))
     s = Scene(BG, C=(X, -700, 0), yaw=-math.degrees(math.atan2(X, 3150.0)) * 0.9, pitch=-10, oy=-190)
@@ -90,15 +83,13 @@ def render(i):
         tex = ft if sgn > 0 else ft[:, ::-1]; base = F0 + np.array([fx, 0, -fd]); R = Rx(a) @ Rz(rz)
         s.quad(tex, [base + R @ np.array(v) for v in ((-fw / 2, -fh, 0), (fw / 2, -fh, 0), (fw / 2, 0, 0), (-fw / 2, 0, 0))], shadow=0.3, layer=1, soff=(20, 16))
     if i >= POP0:
-        u = lin(i, POP0, POP0 + 12); w = ease_io(lin(i, MOVE0, POP1)); live2 = L2A <= i <= L2B                 # he sings the same line live again when it comes back
-        j = min(i, POP1 - 1) if not live2 else POP0 + (i - L2A); sc = (1.0 + 0.34 * back(u)) * (1 + 0.012 * pb)
+        u = lin(i, POP0, POP0 + 12); w = ease_io(lin(i, MOVE0, POP1)); j = jlive(i); sc = (1.0 + 0.34 * back(u)) * (1 + 0.012 * pb)      # he keeps singing all the way
         x0, y0, x1, y1 = pop_rect(min(i, POP1 - 1), sc); f = onplane(WP, TW, TH); lift = 20 + 230 * ease_out(u)
         QA = [f(CLX + (x - CX0) * CLW / float(CX1 - CX0), CLY + y * CLH / 1080.0, lift) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
         sw = SW * FW * 0.70; hh = SH * FW * 0.70; base = F0 + np.array([0, PADS * FW * 0.5, -D2]); R = Rz(D(1.2 * (pb - 0.4)))
         QB = [base + R @ np.array(v) for v in ((-sw / 2, -hh, 0), (sw / 2, -hh, 0), (sw / 2, 0, 0), (-sw / 2, 0, 0))]
-        Q = [qa * (1 - w) + qb * w for qa, qb in zip(QA, QB)]; a = lin(i, L2A - 1, L2A + 2) if live2 else 1.0
-        if a < 1: s.quad(sticker(POP1 - 1), Q, shadow=0.38, layer=1, soff=(30, 26))
-        s.quad(norm_sticker(j) if live2 else sticker(j), Q, shadow=0.38 if a >= 1 else 0.0, layer=1, soff=(30, 26), op=a)
+        Q = [qa * (1 - w) + qb * w for qa, qb in zip(QA, QB)]
+        s.quad(sticker(j) if i < POP1 else norm_sticker(j), Q, shadow=0.38, layer=1, soff=(30, 26))
     if i >= END0:
         te = t - T_END; u = back(lin(i, END0, END0 + 15)); ew = 670.0; eh = ew * EH / EW; tex = endtex(te); rows = max(int(EH * min(u, 1.0)), 2); up = eh * u
         base = F0 + np.array([0, 0, -D3]); R = Rx(D(LEAN))

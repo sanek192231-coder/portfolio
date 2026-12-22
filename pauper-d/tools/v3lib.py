@@ -69,6 +69,29 @@ def pop_rect(j, sc):
     top, hx = head(SRC(int(clamp(j, POP0, POP1 - 1)))); px, py = hx, top + 0.10 * (1080 - top); x0, y0, x1, y1 = STK_RECT
     return px + (x0 - px) * sc, py + (y0 - py) * sc, px + (x1 - px) * sc, py + (y1 - py) * sc
 
+import json
+HS = {int(k): v for k, v in json.load(open(S + '/mat/headscale.json')).items()}
+_NS = {}
+def norm_sticker(j):
+    """live cut-out with the clip's own zoom-in taken out, so his size and place stay the same on every frame"""
+    j = int(clamp(j, POP0, POP1 - 1))
+    if j not in _NS:
+        if len(_NS) > 3: _NS.clear()
+        tex = sticker(j); k = HS[SRC(j)]; tj, xj = head(SRC(j)); tr, xr = head(SRC(POP1 - 1)); ox, oy = RX0 - PADS, RY0 - PADS
+        c0 = (xj - ox) - (xr - ox) / k; r0 = (tj - oy) - (tr - oy) / k
+        _NS[j] = cv2.warpAffine(tex, np.float32([[k, 0, -c0 * k], [0, k, -r0 * k]]), (tex.shape[1], tex.shape[0]), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return _NS[j]
+L2A = 273                                                      # his line "Them a keep on go strong" plays a second time from here
+def jlive(i):
+    """mic-shot frame the cut-out shows at video frame i, so that he never stops singing:
+    exact lip sync where his own line plays (47-106 and 273-331), a seamless back-and-forth of the same footage elsewhere"""
+    e = POP1 - 1; t0 = e + (e - POP0); a = (L2A - t0) // 2
+    if i <= e: return max(i, POP0)
+    if i <= t0: return e - (i - e)
+    if i <= t0 + a: return POP0 + (i - t0)
+    if i <= L2A: return POP0 + (L2A - i)
+    if i <= L2A + (e - 1 - POP0): return POP0 + (i - L2A)
+    return max(e - 1 - (i - (L2A + e - 1 - POP0)), POP0)
 # ---- scene
 class Scene:
     def __init__(s, bg, C=(0, 0, 0), yaw=0, pitch=0, zoom=1.0, oy=0.0):
