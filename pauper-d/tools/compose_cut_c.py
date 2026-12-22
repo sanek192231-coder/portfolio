@@ -31,27 +31,44 @@ def rot3d_quad(cx, cy, size, rx, ry, zdist=2.2):
     P = P @ (Ry @ Rx).T; f = zdist * size
     return np.float64([(cx + p[0] * f / (f + p[2]), cy + p[1] * f / (f + p[2])) for p in P])
 COVER = cv2.imread(f"{S}/edit/f0.png")[0:1080, 390:1530]; COVER = cv2.resize(COVER, (1000, 1000), interpolation=cv2.INTER_AREA)
-EC = dict(cov=470, cov_y=330, t1=630, t2=700, pill=815, arrow=880, fs=84)
+EC = dict(cov=440, cov_y=298, t1=552, t2=620, wave=708, pill=800, arrow=868)
+# the end card matches the two vertical videos: small gold artist name, the title in Anton caps, a calm sound line, green button, arrow
+ANTON = lambda sz: ImageFont.truetype(S + '/fonts2/Anton-Regular.ttf', sz); CREAM = (240, 231, 210); GOLD = (232, 180, 60); GREEN = (30, 215, 96)
+def _env():
+    raw = np.frombuffer(open(S + '/viz/a20.raw', 'rb').read(), np.int16).astype(np.float32) / 32768; win = 2048; hann = np.hanning(win); fq = np.fft.rfftfreq(win, 1 / 22050.0); sel = (fq >= 55) & (fq < 420); e = np.zeros(N, np.float32)
+    for i in range(N):
+        c = int((i + 0.5) / FPS * 22050); seg = raw[max(0, c - win // 2):c + win // 2]; seg = np.pad(seg, (0, win - len(seg))); e[i] = np.sqrt((np.abs(np.fft.rfft(seg * hann))[sel] ** 2).mean())
+    db = 20 * np.log10(e + 1e-6); lo, hi = np.percentile(db, 15), np.percentile(db, 98); e = np.clip((db - lo) / (hi - lo + 1e-6), 0, 1) ** 1.6
+    for i in range(1, N): e[i] = 0.7 * max(e[i], e[i - 1] * 0.8) + 0.3 * e[i - 1]
+    return e
+ENV = _env()
 def end_overlay(fr, t):
     pil = Image.fromarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB)).convert("RGBA")
-    a1 = ease_out(lin(t, 0.55, 0.95)); a2 = ease_out(lin(t, 0.75, 1.15)); a3 = ease_out(lin(t, 1.0, 1.35))
+    a1 = ease_out(lin(t, 0.55, 0.95)); a2 = ease_out(lin(t, 0.75, 1.15)); a3 = ease_out(lin(t, 1.0, 1.35)); aw = ease_out(lin(t, 0.65, 1.05))
     def txt(y, s, f, col, a, dy=30):
         if a <= 0: return
         lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).text((W // 2, y + dy * (1 - a)), s, font=f, fill=col + (int(255 * a),), anchor="mm")
         pil.alpha_composite(lay)
-    txt(EC["t1"], "PAUPER D", font("SemiBold", 44), (255, 214, 120), a1)
-    txt(EC["t2"], "Red Gold Rise", font("ExtraBold", EC["fs"]), (255, 255, 255), a1)
+    txt(EC["t1"], "PAUPER D", font("Bold", 30), GOLD, a1)
+    txt(EC["t2"], "RED GOLD RISE", ANTON(84), CREAM, a1)
+    if aw > 0:                                           # the same calm line as on the TV end card: it swells with the bass
+        k = 2; i = min(int(round((T_END + t) * FPS)), N - 1); A = 0.22 + 0.55 * ENV[i]; n = 160; x = np.linspace(0, 1, n); hn = np.hanning(n) ** 0.8; wd_, amp = 540, 34
+        lay = Image.new("RGBA", (W * k, H * k), (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+        for ph, al, lw in ((0.9, 90, 2), (0.6, 130, 2), (0.3, 170, 2), (0.0, 255, 3)):
+            y = A * hn * (0.6 * np.sin(2 * np.pi * 2.6 * x - 0.14 * i + ph) + 0.4 * np.sin(2 * np.pi * 4.3 * x + 0.09 * i + 1.7 * ph))
+            dl.line([((W / 2 - wd_ / 2 + wd_ * x[q]) * k, (EC["wave"] - y[q] * amp) * k) for q in range(n)], fill=CREAM + (int(al * aw),), width=lw * k, joint='curve')
+        pil.alpha_composite(lay.resize((W, H), Image.LANCZOS))
     if a2 > 0:
-        bs = 0.6 + 0.4 * ease_out_back(lin(t, 0.75, 1.15)); bw, bh = 600 * bs, 118 * bs; yP = EC["pill"]
+        bs = 0.6 + 0.4 * ease_out_back(lin(t, 0.75, 1.15)); bw, bh = 500 * bs, 96 * bs; yP = EC["pill"]
         lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
-        dl.rounded_rectangle((W / 2 - bw / 2, yP - bh / 2, W / 2 + bw / 2, yP + bh / 2), bh / 2, fill=(30, 215, 96, int(255 * a2)))
-        dl.text((W / 2, yP), "Listen on Spotify", font=font("Bold", int(52 * bs)), fill=(10, 10, 10, int(255 * a2)), anchor="mm")
+        dl.rounded_rectangle((W / 2 - bw / 2, yP - bh / 2, W / 2 + bw / 2, yP + bh / 2), bh / 2, fill=GREEN + (int(255 * a2),))
+        dl.text((W / 2, yP), "Listen on Spotify", font=font("Bold", int(43 * bs)), fill=(10, 10, 10, int(255 * a2)), anchor="mm")
         pil.alpha_composite(lay)
     if a3 > 0:
-        bounce = 18 * abs(math.sin((t - 1.0) * 4.2)); L = 110
-        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay); c = (255, 255, 255, int(255 * a3)); y0 = EC["arrow"] + bounce
-        dl.line([(W / 2, y0), (W / 2, y0 + L)], fill=c, width=14)
-        dl.polygon([(W / 2 - 42, y0 + L - 36), (W / 2 + 42, y0 + L - 36), (W / 2, y0 + L + 26)], fill=c)
+        bounce = 12 * abs(math.sin((t - 1.0) * 4.2)); L = 78
+        lay = Image.new("RGBA", pil.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay); c = CREAM + (int(255 * a3),); y0 = EC["arrow"] + bounce
+        dl.line([(W / 2, y0), (W / 2, y0 + L)], fill=c, width=11)
+        dl.polygon([(W / 2 - 33, y0 + L - 28), (W / 2 + 33, y0 + L - 28), (W / 2, y0 + L + 22)], fill=c)
         pil.alpha_composite(lay)
     return cv2.cvtColor(np.array(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
 
