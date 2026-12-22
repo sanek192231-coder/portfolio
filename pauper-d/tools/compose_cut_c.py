@@ -69,10 +69,10 @@ def band_art():
     # no solid black any more: the bars are the black-and-white blurred picture itself
     for j, c in enumerate(STR):                # three hair-thin stripes on the inner edge of each bar
         d.rectangle((0, (BAND - 12 + 4 * j) * k, W * k, (BAND - 8 + 4 * j) * k - 1), fill=c + (255,)); d.rectangle((0, (H - 12 + 4 * j) * k, W * k, (H - 12 + 4 * j + 4) * k - 1), fill=c + (255,))   # bottom stripes sit under the black bar
-    D = 66 * k; cx, cy = (44 + 33) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
+    D = 40 * k; cx, cy = (44 + 20) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
     lh, lw = LION.shape; sc = 0.80 * D / math.hypot(lw, lh); li = Image.fromarray(LION).resize((int(lw * sc), int(lh * sc)), Image.LANCZOS)
-    im.paste(Image.merge('RGB', [li] * 3), (cx - li.width // 2, cy - li.height // 2 + 2 * k), Image.eval(li, lambda v: 255 - v))
-    d.text((cx + D // 2 + 22 * k, cy), 'PAUPER D', font=font('ExtraBold', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
+    im.paste(Image.merge('RGB', [li] * 3), (cx - li.width // 2, cy - li.height // 2 + 1 * k), Image.eval(li, lambda v: 255 - v))
+    d.text((cx + D // 2 + 14 * k, cy), 'PAUPER D', font=font('ExtraBold', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
     by = (H - 12 - (BAND - 12) // 2) * k; d.text((110 * k, by), 'Red Gold Rise', font=font('Regular', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
     return np.asarray(im.resize((W, H), Image.LANCZOS), np.float32)
 BART = band_art(); RMW = round_mask(WW, WH, 1).astype(np.float32)[..., None] / 255
