@@ -71,12 +71,13 @@ def tv(i, mode, zoom=True):
         q = Q[0]; px = int((q[3][0] + q[2][0]) / 2); py = int(max(q[3][1], q[2][1])) + PLATE_DY                    # a tiny red-yellow-green plate on the cabinet under the screen
         for n_, cc in enumerate(REG): b2[py:py + 14, px - 42 + 28 * n_:px - 14 + 28 * n_] = np.float32(cc[::-1]) * (0.95 if mode == 'bw' else 0.8)
         _T[mode] = (b2.astype(np.float32), m, Q)
-    base, m, Q = _T[mode]; j = min(i, END0 + 12); fr = clip(j); lay = np.zeros((1920, 1080, 3), np.float32)
-    for n, q in enumerate(Q):
-        wq = int(min(1200, max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[3])))); hq0 = max(np.linalg.norm(q[3] - q[0]), np.linalg.norm(q[2] - q[1])); pic = crt(glitch(screen_pic(fr, wq / hq0, wq).astype(np.float32), i)); hq = pic.shape[0]
-        if i < 9: s = 1 - i / 9.0; pic = pic * (1 - s) + static(wq, hq, i * 7 + n) * s
-        H = cv2.getPerspectiveTransform(np.float32([[0, 0], [wq, 0], [wq, hq], [0, hq]]), q); w = cv2.warpPerspective(pic, H, (1080, 1920), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        qm = cv2.fillConvexPoly(np.zeros((1920, 1080), np.uint8), np.int32(q), 255); qm = cv2.dilate(qm, np.ones((9, 9), np.uint8))[..., None] > 0; lay = np.where(qm, w, lay)
+    base, m, Q = _T[mode]; j = min(i, END0 + 12); lay = np.zeros((1920, 1080, 3), np.float32)
+    if 'bb' not in _T:                                    # the picture fills the whole glass: the bounding box of the screen mask, not a 4-point guess
+        ys, xs = np.where(np.asarray(m)[..., 0] > 0.3); _T['bb'] = (max(0, xs.min() - 3), min(1080, xs.max() + 4), max(0, ys.min() - 3), min(1920, ys.max() + 4))
+    x0, x1, y0, y1 = _T['bb']; wq, hq = x1 - x0, y1 - y0; pic = glitch(cv2.resize(clipc(j), (wq, hq), interpolation=cv2.INTER_AREA).astype(np.float32), i)
+    yy, xx = np.mgrid[0:hq, 0:wq]; u = (xx - wq / 2) / (wq / 2); v = (yy - hq / 2) / (hq / 2); pic = pic * (0.93 + 0.07 * (np.arange(hq) % 3 > 0))[:, None, None] * (1 - 0.10 * (u * u * v * v))[..., None] * 1.03 + 4
+    if i < 9: s = 1 - i / 9.0; pic = pic * (1 - s) + static(wq, hq, i * 7) * s
+    lay[y0:y1, x0:x1] = pic
     o = lay * m + base * (1 - m)
     if mode == 'dim':                                     # the screen's own colour spills softly into the dark room
         s = cv2.GaussianBlur(cv2.resize((lay * m).astype(np.float32), (135, 240), interpolation=cv2.INTER_AREA), (0, 0), 15); o = o + cv2.resize(s, (1080, 1920), interpolation=cv2.INTER_CUBIC) * 0.55 * (1 - m)
