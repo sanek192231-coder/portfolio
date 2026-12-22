@@ -68,7 +68,7 @@ def band_art():
     k = 2; im = Image.new('RGBA', (W * k, H * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     # no solid black any more: the bars are the black-and-white blurred picture itself
     for j, c in enumerate(STR):                # three hair-thin stripes on the inner edge of each bar
-        d.rectangle((0, (BAND - 12 + 4 * j) * k, W * k, (BAND - 8 + 4 * j) * k - 1), fill=c + (255,)); d.rectangle((0, (H - 12 + 4 * j) * k, W * k, (H - 12 + 4 * j + 4) * k - 1), fill=c + (255,))   # bottom stripes sit under the black bar
+        d.rectangle((0, (H - 12 + 4 * j) * k, W * k, (H - 12 + 4 * j + 4) * k - 1), fill=c + (255,))   # bottom stripes sit under the black bar
     D = 48 * k; cx, cy = (44 + 24) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
     lh, lw = LION.shape; py_, px_ = np.where(LION < 128); (mx, my), mr = cv2.minEnclosingCircle(np.stack([px_, py_], 1).astype(np.float32))   # the lion is centred by the circle that encloses its ink, and fills the disc
     sc = 0.86 * (D / 2) / mr; li = Image.fromarray(LION).resize((int(round(lw * sc)), int(round(lh * sc))), Image.LANCZOS)
