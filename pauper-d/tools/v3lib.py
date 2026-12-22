@@ -1,0 +1,122 @@
+# shared 3D toolkit for the video-3 variants: perspective camera, textured planes, live cut-out of Pauper D, beat pulse
+import cv2, numpy as np, math, sys, os
+from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from plan15 import src as SRC, N, T_END, POP0, POP1, BEAT0
+S = '/tmp/claude-0/s/921603813878/scratchpad'
+W, H, FPS, FOC = 1080, 1920, 30, 1500.0
+END0 = int(round(T_END * FPS))
+F = lambda n, s: ImageFont.truetype(f'{S}/fonts2/{n}', s)
+INTER = lambda w, s: ImageFont.truetype("/usr/share/fonts/opentype/inter/Inter-%s.otf" % w, s)
+ANTON = lambda s: F('Anton-Regular.ttf', s)
+RED = (176, 26, 32); GOLD = (232, 180, 60); GREEN = (30, 215, 96); CREAM = (240, 231, 210); INK = (24, 18, 16)   # RGB
+def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
+def lin(t, a, b): return clamp((t - a) / (b - a))
+def ease_io(x): x = clamp(x); return x * x * (3 - 2 * x)
+def ease_out(x): x = clamp(x); return 1 - (1 - x) ** 3
+def ease_in(x): x = clamp(x); return x * x
+def lerp(a, b, x): return a + (b - a) * x
+def back(u): u = clamp(u); return 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2
+def pulse(i):
+    b = ((i - BEAT0) % 14.0625) / 14.0625
+    return ease_io(b / 0.24) if b < 0.24 else 1 - ease_io((b - 0.24) / 0.76)
+D = math.radians
+def Ry(a): c, s = math.cos(a), math.sin(a); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+def Rx(a): c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+def Rz(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+def pil2tex(p): return cv2.cvtColor(np.array(p.convert('RGBA')), cv2.COLOR_RGBA2BGRA)
+def rgb(im): return Image.fromarray(cv2.cvtColor(im, cv2.COLOR_BGR2RGB))
+def opaque(im): return np.dstack([im, np.full(im.shape[:2], 255, np.uint8)])
+def rmask(w, h, rad): m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w - 1, h - 1), rad, fill=255); return (np.array(m).astype(np.float32) / 255)[..., None]
+def noise(a, amt=4, seed=1):
+    r = np.random.RandomState(seed); big = cv2.resize(r.rand(H // 40, W // 40).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)[..., None]
+    return np.clip(a.astype(np.float32) * (0.96 + 0.06 * big) + r.normal(0, amt, (H, W, 1)), 0, 255).astype(np.uint8)
+def clip(i): return cv2.imread(f"{S}/f_v3/{min(max(i, 0), N - 1) + 1:04d}.jpg")
+COVER = rgb(cv2.imread(f'{S}/edit/f0.png')[0:1080, 390:1530])
+LOGO_IM = Image.open(f'{S}/pauper-logo.png').convert('RGB')
+def logo(d):
+    im = LOGO_IM.resize((d, d), Image.LANCZOS); m = Image.new('L', (d, d), 0); ImageDraw.Draw(m).ellipse((1, 1, d - 2, d - 2), fill=255); o = Image.new('RGBA', (d, d)); o.paste(im, (0, 0), m); return o
+
+# ---- live cut-out (frame coords of the mic shot)
+RX0, RX1, RY0, PADS = 346, 1574, 238, 16
+MATTE = {f: cv2.imread(f"{S}/mat/m2/{f}.png", 0) for f in range(SRC(POP0), SRC(POP1 - 1) + 2) if os.path.exists(f"{S}/mat/m2/{f}.png")}
+def _head(m):
+    rows = np.where((m > 128).sum(1) > 8)[0]; top = int(rows[0]); band = m[top:top + int(0.25 * (1080 - top))] > 128
+    return top, float(np.where(band)[1].mean())
+_hd = {f: _head(m) for f, m in MATTE.items()}
+def head(f):
+    ks = [k for k in range(f - 12, f + 13) if k in _hd]; w = np.array([math.exp(-0.5 * ((k - f) / 5.0) ** 2) for k in ks]); w /= w.sum()
+    return float((w * [_hd[k][0] for k in ks]).sum()), float((w * [_hd[k][1] for k in ks]).sum())
+_K = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))
+def sticker_tex(im, f, border=True):
+    m = MATTE[f][RY0:, RX0:RX1]; h, w = m.shape
+    mp = np.zeros((h + 2 * PADS, w + 2 * PADS), np.uint8); mp[PADS:PADS + h, PADS:PADS + w] = m; mp[PADS + h:, PADS:PADS + w] = m[-1:]
+    col = np.zeros((h + 2 * PADS, w + 2 * PADS, 3), np.uint8); col[PADS:PADS + h, PADS:PADS + w] = im[RY0:, RX0:RX1]
+    mf = (mp.astype(np.float32) / 255)[..., None]; mf[PADS + h:] = 0
+    if not border: return np.dstack([col, (mf[..., 0] * 255).astype(np.uint8)])
+    edge = cv2.GaussianBlur(cv2.dilate((mp > 110).astype(np.uint8) * 255, _K), (0, 0), 1.3); edge[-PADS + 6:] = 0
+    return np.dstack([(col * mf + np.array((238, 247, 250), np.float32) * (1 - mf)).astype(np.uint8), edge])
+_STK = {}
+def sticker(j, border=True):
+    j = int(clamp(j, POP0, POP1 - 1))
+    if (j, border) not in _STK: _STK.clear(); _STK[(j, border)] = sticker_tex(clip(j), SRC(j), border)
+    return _STK[(j, border)]
+STK_RECT = (RX0 - PADS, RY0 - PADS, RX1 + PADS, 1080 + PADS)       # the cut-out texture in frame coordinates
+def pop_rect(j, sc):
+    """frame-coordinate rectangle of the cut-out scaled by sc around his head"""
+    top, hx = head(SRC(int(clamp(j, POP0, POP1 - 1)))); px, py = hx, top + 0.10 * (1080 - top); x0, y0, x1, y1 = STK_RECT
+    return px + (x0 - px) * sc, py + (y0 - py) * sc, px + (x1 - px) * sc, py + (y1 - py) * sc
+
+# ---- scene
+class Scene:
+    def __init__(s, bg, C=(0, 0, 0), yaw=0, pitch=0, zoom=1.0, oy=0.0):
+        s.im = bg.copy(); s.C = np.array(C, np.float64); s.R = (Ry(D(yaw)) @ Rx(D(pitch))).T; s.items = []; s.f = FOC * zoom; s.oy = oy
+    def proj(s, P):
+        q = (np.asarray(P, np.float64) - s.C) @ s.R.T; z = np.maximum(q[:, 2], 1e-6); return np.stack([W / 2 + s.f * q[:, 0] / z, H / 2 + s.oy + s.f * q[:, 1] / z], 1), q[:, 2]
+    def quad(s, tex, corners, bright=1.0, shadow=0.0, layer=0, op=1.0, soff=(46, 74)): s.items.append((tex, np.array(corners, np.float64), bright, shadow, layer, op, soff))
+    def plane(s, tex, c, w, yaw=0, pitch=0, roll=0, **kw):
+        h = w * tex.shape[0] / tex.shape[1]; R = Ry(D(yaw)) @ Rx(D(pitch)) @ Rz(D(roll))
+        P = [np.array(c, np.float64) + R @ np.array(v, np.float64) for v in ((-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0))]
+        s.quad(tex, P, **kw); return P
+    def facing(s, P):
+        P = [np.array(p) for p in P]; n = np.cross(P[1] - P[0], P[3] - P[0]); return float(n @ (s.C - P[0])) < 0
+    def render(s):
+        its = []
+        for tex, P, b, sh, layer, op, soff in s.items:
+            p, z = s.proj(P)
+            if z.min() < 60 or op <= 0.003: continue
+            its.append((layer, -z.mean(), tex, p, b, sh, op, soff))
+        for layer, _, tex, p, b, sh, op, soff in sorted(its, key=lambda t: (t[0], t[1])):
+            h, w = tex.shape[:2]; k = max(p[:, 0].max() - p[:, 0].min(), 200) / 1000.0; pad = int(120 * k + 20) if sh > 0 else 0
+            x0 = int(max(0, math.floor(p[:, 0].min()) - pad)); y0 = int(max(0, math.floor(p[:, 1].min()) - pad)); x1 = int(min(W, math.ceil(p[:, 0].max()) + pad + (soff[0] * k if sh > 0 else 0))); y1 = int(min(H, math.ceil(p[:, 1].max()) + pad + (soff[1] * k if sh > 0 else 0)))
+            if x1 - x0 < 2 or y1 - y0 < 2: continue
+            M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32(p - [x0, y0]))
+            wp = cv2.warpPerspective(tex, M, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+            roi = s.im[y0:y1, x0:x1]
+            if sh > 0:
+                sa = cv2.GaussianBlur(cv2.warpAffine(wp[..., 3], np.float32([[1, 0, soff[0] * k], [0, 1, soff[1] * k]]), (x1 - x0, y1 - y0)), (0, 0), 24 * k + 4).astype(np.float32) / 255 * sh * op
+                roi[:] = (roi * (1 - sa[..., None])).astype(np.uint8)
+            a = wp[..., 3:4].astype(np.float32) / 255 * op
+            roi[:] = (np.clip(wp[..., :3].astype(np.float32) * b, 0, 255) * a + roi * (1 - a)).astype(np.uint8)
+        s.items = []; return s.im
+def onplane(P, tw, th):
+    """map texture coords of a plane (corners P) to world; returns fn(x, y, lift)"""
+    TL, TR, BR, BL = [np.array(p) for p in P]; u = (TR - TL) / tw; v = (BL - TL) / th; n = np.cross(v, u); n = n / np.linalg.norm(n)
+    return lambda x, y, lift=0.0: TL + u * x + v * y + n * lift
+def run(render):
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); only = [int(x) for x in sys.argv[2].split(',')] if len(sys.argv) > 2 else range(N)
+    for i in only: cv2.imwrite(f"{out}/{i + 1:04d}.jpg", render(i), [cv2.IMWRITE_JPEG_QUALITY, 96])
+# ---- centre crop of the clip (lyrics always sit inside the centre 80 % of the width)
+CX0, CX1 = 192, 1728
+def clipc(i): return clip(i)[:, CX0:CX1]
+_TH = {}
+def thumb(i):
+    i = min(max(i, 0), N - 1)
+    if i not in _TH: _TH[i] = cv2.imread(f"{S}/f_v3/{i + 1:04d}.jpg", cv2.IMREAD_REDUCED_COLOR_8).astype(np.float32)
+    return _TH[i]
+def backdrop(i, light=0.30, tint=(214, 233, 244)):
+    """soft blurred, lightened copy of the current clip frames as an ambient background"""
+    a = sum(thumb(i + k) for k in (-10, -5, 0, 5, 10)) / 5.0; h, w = a.shape[:2]; cw = int(h * 9 / 16 * 1.6); a = a[:, (w - cw) // 2:(w + cw) // 2]
+    a = cv2.GaussianBlur(cv2.resize(a, (54, 96), interpolation=cv2.INTER_AREA), (0, 0), 9); a = cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC)
+    g = a.mean(2, keepdims=True); a = g + (a - g) * 1.15; a = a * (1 - light) + np.array(tint, np.float32) * light
+    return np.clip(a, 0, 255).astype(np.uint8)
