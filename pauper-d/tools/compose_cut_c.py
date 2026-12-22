@@ -66,14 +66,14 @@ def pick(yr):                                  # stripe colours straight from th
 STR = [pick((1290, 1330)), pick((1375, 1410)), pick((1455, 1480))]
 def band_art():
     k = 2; im = Image.new('RGBA', (W * k, H * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, W * k, BAND * k), fill=(8, 8, 8, 255)); d.rectangle((0, (H - BAND) * k, W * k, H * k), fill=(8, 8, 8, 255))
+    # no solid black any more: the bars are the black-and-white blurred picture itself
     for j, c in enumerate(STR):                # three hair-thin stripes on the inner edge of each bar
-        d.rectangle((0, (BAND - 12 + 4 * j) * k, W * k, (BAND - 8 + 4 * j) * k - 1), fill=c + (255,)); d.rectangle((0, (H - BAND + 4 * j) * k, W * k, (H - BAND + 4 * j + 4) * k - 1), fill=c + (255,))
-    D = 104 * k; cx, cy = (44 + 52) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
+        d.rectangle((0, (BAND - 12 + 4 * j) * k, W * k, (BAND - 8 + 4 * j) * k - 1), fill=c + (255,)); d.rectangle((0, (H - 12 + 4 * j) * k, W * k, (H - 12 + 4 * j + 4) * k - 1), fill=c + (255,))   # bottom stripes sit under the black bar
+    D = 66 * k; cx, cy = (44 + 33) * k, ((BAND - 12) // 2) * k; d.ellipse((cx - D // 2, cy - D // 2, cx + D // 2, cy + D // 2), fill=(255, 255, 255, 255))
     lh, lw = LION.shape; sc = 0.80 * D / math.hypot(lw, lh); li = Image.fromarray(LION).resize((int(lw * sc), int(lh * sc)), Image.LANCZOS)
     im.paste(Image.merge('RGB', [li] * 3), (cx - li.width // 2, cy - li.height // 2 + 2 * k), Image.eval(li, lambda v: 255 - v))
     d.text((cx + D // 2 + 22 * k, cy), 'PAUPER D', font=font('ExtraBold', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
-    by = (H - (BAND - 12) // 2) * k; d.text((110 * k, by), 'Red Gold Rise', font=font('Bold', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
+    by = (H - 12 - (BAND - 12) // 2) * k; d.text((110 * k, by), 'Red Gold Rise', font=font('Regular', 50 * k), fill=(255, 255, 255, 255), anchor='lm')
     return np.asarray(im.resize((W, H), Image.LANCZOS), np.float32)
 BART = band_art(); RMW = round_mask(WW, WH, 1).astype(np.float32)[..., None] / 255
 sh = np.zeros((H, W), np.float32); sh[WY + 10:WY + WH + 26, WX:WX + WW] = 1; sh = cv2.GaussianBlur(sh, (0, 0), 24); SHADE = (1 - 0.6 * sh)[..., None]
@@ -81,7 +81,8 @@ rng = np.random.default_rng(7); GR = [cv2.GaussianBlur(rng.normal(0, 1, (H, W)).
 def layout(im, i=0, t=0.0, vis=1.0):
     bg = cv2.resize(im[:, 420:1500], (W // 4, H // 4), interpolation=cv2.INTER_AREA)
     bg = cv2.GaussianBlur(bg, (0, 0), 9); z = 1.18; M = np.float32([[4 * z, 0, -W * (z - 1) / 2], [0, 4 * z, -H * (z - 1) / 2]])
-    bg = cv2.warpAffine(bg, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32) * 0.55
+    bg = cv2.warpAffine(bg, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    bg = np.repeat(np.clip((bg.mean(2, keepdims=True) - 105) * 1.45 + 105, 0, 255), 3, 2) * 0.42                    # black and white, contrasty, dark enough for the white type
     bg = np.clip(bg + GR[(i // 2) % 6][..., None] * 8 * vis, 0, 255) * SHADE                       # heavy film grain, on the background only
     win = cv2.resize(im[:, 192:1728], (WW, WH), interpolation=cv2.INTER_AREA).astype(np.float32); bg[WY:WY + WH, WX:WX + WW] = win * RMW + bg[WY:WY + WH, WX:WX + WW] * (1 - RMW)
     if vis > 0:                                 # bars slide in over the first half second, and leave before the end card
@@ -93,7 +94,7 @@ def layout(im, i=0, t=0.0, vis=1.0):
             else: bg[H - hh:H] = src_c[:hh] * src_a[:hh] + bg[H - hh:H] * (1 - src_a[:hh])
         if e > 0.98:                             # tiny "now playing" bars next to the song title
             for j in range(4):
-                h_ = 14 + 16 * (0.5 + 0.5 * math.sin(t * (2.6 + 0.5 * j) + j * 1.7)); x_ = 46 + j * 13; cv2.rectangle(bg, (x_, int(H - 74 + 18 - h_)), (x_ + 7, int(H - 74 + 18)), (255, 255, 255), -1)
+                h_ = 14 + 16 * (0.5 + 0.5 * math.sin(t * (2.6 + 0.5 * j) + j * 1.7)); x_ = 46 + j * 13; cv2.rectangle(bg, (x_, int(H - 86 + 18 - h_)), (x_ + 7, int(H - 86 + 18)), (255, 255, 255), -1)
     return np.clip(bg, 0, 255).astype(np.uint8)
 def end_card(fr, te):
     k = ease_io(lin(te, 0.0, 0.6))
